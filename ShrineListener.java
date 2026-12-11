@@ -437,6 +437,8 @@ public class ShrineListener implements Listener {
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, true));
         plugin.applyShrineEnchants(meta, "armor");
+        plugin.applyPieceEnchants(meta, piece);
+        meta.getPersistentDataContainer().set(plugin.keySoulkeeper, PersistentDataType.BYTE, (byte) 1);
         if (plugin.customTextures()) {
             // silver look: custom icon in the inventory, custom armour texture when worn (trims still draw on top)
             plugin.texture(meta, "soulkeeper_" + piece);

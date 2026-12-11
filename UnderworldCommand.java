@@ -122,12 +122,13 @@ public class UnderworldCommand implements TabExecutor {
             }
             case "shrineenchant" -> {
                 if (args.length < 4) {
-                    for (String kind : List.of("armor", "mace", "elytra", "spear")) {
+                    for (String kind : List.of("armor", "helmet", "chestplate", "leggings", "boots", "mace", "elytra", "spear")) {
                         StringBuilder line = new StringBuilder(kind + ": ");
                         org.bukkit.configuration.ConfigurationSection sec = plugin.getConfig().getConfigurationSection("shrines." + kind + "-enchants");
                         if (sec == null || sec.getKeys(false).isEmpty()) line.append("no enchantments");
                         else for (String key : sec.getKeys(false)) line.append(key).append(" ").append(sec.getInt(key)).append(", ");
-                        line.append(plugin.getConfig().getBoolean("shrines." + kind + "-unbreakable", true) ? " unbreakable" : " breakable");
+                        if (!ShrineListener.isArmor(kind)) line.append(plugin.getConfig().getBoolean("shrines." + kind + "-unbreakable", true) ? " unbreakable" : " breakable");
+                        else line.append(" (extra, on top of armor)");
                         tell(sender, line.toString(), NamedTextColor.AQUA);
                     }
                     tell(sender, "Change: /underworld shrineenchant <armor|mace|elytra|spear> <enchantment> <level>   (level 0 removes it)", NamedTextColor.GRAY);
@@ -136,11 +137,12 @@ public class UnderworldCommand implements TabExecutor {
                 }
                 String kind = args[1].toLowerCase();
                 if (kind.equals("armour")) kind = "armor";
-                if (!List.of("armor", "mace", "elytra", "spear").contains(kind)) { tell(sender, "First word must be armor, mace, elytra or spear.", NamedTextColor.RED); return true; }
+                if (!List.of("armor", "helmet", "chestplate", "leggings", "boots", "mace", "elytra", "spear").contains(kind)) { tell(sender, "First word must be armor, helmet, chestplate, leggings, boots, mace, elytra or spear.", NamedTextColor.RED); return true; }
                 String ench = args[2].toLowerCase();
                 int level;
                 try { level = Math.max(0, Math.min(255, Integer.parseInt(args[3]))); }
                 catch (NumberFormatException ex) { tell(sender, "Level must be a number (0 removes the enchantment).", NamedTextColor.RED); return true; }
+                if (ench.equals("unbreakable") && ShrineListener.isArmor(kind)) kind = "armor"; // one setting for the whole set
                 if (ench.equals("unbreakable")) {
                     plugin.getConfig().set("shrines." + kind + "-unbreakable", level > 0);
                     plugin.saveConfig();
@@ -343,7 +345,7 @@ public class UnderworldCommand implements TabExecutor {
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             for (String s : List.of("totem", "fragment", "blade", "mace", "elytra", "spear", "stacker", "armor", "helmet", "chestplate", "leggings", "boots")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("shrineenchant")) {
-            for (String s : List.of("armor", "mace", "elytra", "spear")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
+            for (String s : List.of("armor", "helmet", "chestplate", "leggings", "boots", "mace", "elytra", "spear")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
         } else if (args.length == 3 && args[0].equalsIgnoreCase("shrineenchant")) {
             for (String s : List.of("unbreakable", "protection", "fire_protection", "projectile_protection", "blast_protection", "thorns", "unbreaking", "mending",
                     "feather_falling", "respiration", "aqua_affinity", "depth_strider", "soul_speed", "swift_sneak", "density", "breach", "wind_burst",

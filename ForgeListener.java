@@ -195,6 +195,11 @@ public class ForgeListener implements Listener {
                         meta.addEnchant(enchantment, ench.getInt(key), true);
                     }
                 }
+                String model = null;
+                if (held.getType() == Material.NETHERITE_SWORD) model = "soulforged_sword";
+                else if (held.getType() == Material.NETHERITE_AXE) model = "soulforged_axe";
+                else if (held.getType() == Material.NETHERITE_PICKAXE) model = "soulforged_pickaxe";
+                if (model != null) plugin.texture(meta, model); // silver, matching the Soulkeeper's armour
                 meta.getPersistentDataContainer().set(plugin.keyForged, PersistentDataType.BYTE, (byte) 1);
                 held.setItemMeta(meta);
                 p.getInventory().setItemInMainHand(held);

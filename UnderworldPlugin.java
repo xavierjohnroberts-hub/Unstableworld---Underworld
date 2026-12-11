@@ -30,6 +30,7 @@ public final class UnderworldPlugin extends JavaPlugin {
     public NamespacedKey keyRetrimmed;
     public NamespacedKey keyMace;
     public NamespacedKey keyStacker;
+    public NamespacedKey keySoulkeeper;
 
     private World underworld;
     private Items items;
@@ -57,6 +58,7 @@ public final class UnderworldPlugin extends JavaPlugin {
         keyRetrimmed = new NamespacedKey(this, "forge_trim");
         keyMace = new NamespacedKey(this, "soul_bound_mace");
         keyStacker = new NamespacedKey(this, "soul_stacker");
+        keySoulkeeper = new NamespacedKey(this, "soulkeeper_armor");
 
         items = new Items(this);
         ensureEnchantDefaults();
@@ -93,6 +95,7 @@ public final class UnderworldPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(pack, this);
         pack.refreshHash();
         quest = new QuestManager(this);
+        Bukkit.getScheduler().runTaskTimer(this, this::armorBonusTick, 40L, 40L);
         getServer().getPluginManager().registerEvents(quest, this);
 
         PluginCommand cmd = getCommand("underworld");
@@ -201,7 +204,70 @@ public final class UnderworldPlugin extends JavaPlugin {
             getConfig().set("shrines.spear-enchants-written", true);
             changed = true;
         }
+        // 1.16.0: Soulkeeper's armour maxed out (added once; edit afterwards with /underworld shrineenchant)
+        if (!getConfig().getBoolean("shrines.maxed-written", false)) {
+            setIfAbsent("shrines.armor-enchants.protection", 5);
+            setIfAbsent("shrines.armor-enchants.fire_protection", 4);
+            setIfAbsent("shrines.armor-enchants.projectile_protection", 4);
+            setIfAbsent("shrines.armor-enchants.blast_protection", 4);
+            setIfAbsent("shrines.armor-enchants.thorns", 3);
+            setIfAbsent("shrines.helmet-enchants.respiration", 3);
+            setIfAbsent("shrines.helmet-enchants.aqua_affinity", 1);
+            setIfAbsent("shrines.leggings-enchants.swift_sneak", 3);
+            setIfAbsent("shrines.boots-enchants.feather_falling", 4);
+            setIfAbsent("shrines.boots-enchants.depth_strider", 3);
+            setIfAbsent("shrines.boots-enchants.soul_speed", 3);
+            getConfig().set("shrines.maxed-written", true);
+            changed = true;
+        }
+        // 1.16.0: the Soulforged Chestplate is no longer offered by the Forge
+        if (!getConfig().getBoolean("forge.chestplate-removed", false)) {
+            getConfig().set("forge.upgrades.chestplate", null);
+            getConfig().set("forge.chestplate-removed", true);
+            changed = true;
+        }
         if (changed) saveConfig();
+    }
+
+    private void setIfAbsent(String path, Object value) {
+        if (getConfig().get(path, null) == null) getConfig().set(path, value);
+    }
+
+    /** Extra enchantments for one armour slot (helmet, chestplate, leggings or boots), on top of the shared armour ones. */
+    public void applyPieceEnchants(org.bukkit.inventory.meta.ItemMeta meta, String piece) {
+        org.bukkit.configuration.ConfigurationSection section = getConfig().getConfigurationSection("shrines." + piece + "-enchants");
+        if (section == null) return;
+        for (String key : section.getKeys(false)) {
+            org.bukkit.enchantments.Enchantment ench = enchantment(key);
+            int level = section.getInt(key);
+            if (ench != null && level > 0) meta.addEnchant(ench, Math.min(level, 255), true);
+        }
+    }
+
+    /** True for armour that came from a Soulkeeper shrine (or /underworld give). */
+    public boolean isSoulkeeperArmor(org.bukkit.inventory.ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(keySoulkeeper, PersistentDataType.BYTE)) return true;
+        // pieces claimed before 1.16.0 carry no tag: recognise them by trim mark + unbreakable + netherite
+        return meta.getPersistentDataContainer().has(keyRetrimmed, PersistentDataType.BYTE) && meta.isUnbreakable()
+                && item.getType().name().startsWith("NETHERITE_") && ShrineListener.pieceOf(item.getType()) != null;
+    }
+
+    /** Each Soulkeeper piece worn gives one level of Strength and one of Speed. */
+    private void armorBonusTick() {
+        if (!getConfig().getBoolean("armor-bonus.enabled", true)) return;
+        boolean stack = getConfig().getBoolean("armor-bonus.stack-per-piece", true);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            int worn = 0;
+            for (org.bukkit.inventory.ItemStack piece : p.getInventory().getArmorContents()) {
+                if (isSoulkeeperArmor(piece)) worn++;
+            }
+            if (worn == 0) continue;
+            int level = stack ? worn : 1;
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH, 100, level - 1, true, false, true));
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, 100, level - 1, true, false, true));
+        }
     }
 
     public static org.bukkit.enchantments.Enchantment enchantment(String name) {

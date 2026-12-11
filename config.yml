@@ -83,13 +83,6 @@ forge:
         efficiency: 7
         fortune: 4
         unbreaking: 5
-    chestplate:
-      material: NETHERITE_CHESTPLATE
-      cost: 20
-      name: "Soulforged Chestplate"
-      enchants:
-        protection: 6
-        unbreaking: 5
 
 shrines:
   # true: each shrine gives its armour piece once, to the first player who claims it
@@ -132,4 +125,9 @@ limits:
   blade: 0
   axe: 0
   pickaxe: 0
-  chestplate: 0
+
+# Wearing Soulkeeper's armour gives Strength and Speed.
+armor-bonus:
+  enabled: true
+  # true: one level per piece worn (4 pieces = Strength IV and Speed IV). false: level I however many are worn.
+  stack-per-piece: true

@@ -90,6 +90,17 @@ public class Items {
         meta.lore(List.of(plain("Wings that never wear out.", NamedTextColor.DARK_AQUA)));
         plugin.applyShrineEnchants(meta, "elytra");
         plugin.texture(meta, "soul_elytra");
+        if (plugin.customTextures()) {
+            try {
+                org.bukkit.inventory.meta.components.EquippableComponent worn = meta.getEquippable();
+                worn.setSlot(org.bukkit.inventory.EquipmentSlot.CHEST);
+                worn.setModel(new org.bukkit.NamespacedKey("underworld", "soul_elytra"));
+                worn.setDamageOnHurt(false);
+                meta.setEquippable(worn);
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Could not set the worn elytra texture: " + ex);
+            }
+        }
         meta.setEnchantmentGlintOverride(true);
         item.setItemMeta(meta);
         return item;
