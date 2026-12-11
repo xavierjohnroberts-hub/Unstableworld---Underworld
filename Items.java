@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -62,6 +63,29 @@ public class Items {
     public boolean isFragment(ItemStack item) {
         return item != null && item.getType() == Material.ECHO_SHARD && item.hasItemMeta()
                 && item.getItemMeta().getPersistentDataContainer().has(plugin.keyFragment, PersistentDataType.BYTE);
+    }
+
+    public ItemStack mace() {
+        ItemStack item = new ItemStack(Material.MACE);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("Soul Bound Mace", NamedTextColor.AQUA)
+                .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, true));
+        meta.lore(List.of(
+                plain("Bound to the soul of whoever carries it.", NamedTextColor.DARK_AQUA),
+                plain("It stays with you through death.", NamedTextColor.GRAY)));
+        meta.addEnchant(Enchantment.DENSITY, 7, true);
+        meta.addEnchant(Enchantment.BREACH, 5, true);
+        meta.addEnchant(Enchantment.WIND_BURST, 4, true);
+        meta.addEnchant(Enchantment.FIRE_ASPECT, 3, true);
+        meta.setUnbreakable(true);
+        meta.getPersistentDataContainer().set(plugin.keyMace, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public boolean isMace(ItemStack item) {
+        return item != null && item.getType() == Material.MACE && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(plugin.keyMace, PersistentDataType.BYTE);
     }
 
     public int countFragments(Player p) {

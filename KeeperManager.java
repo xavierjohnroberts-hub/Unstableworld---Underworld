@@ -5,6 +5,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -16,6 +17,7 @@ import org.bukkit.entity.WitherSkeleton;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
@@ -51,6 +53,17 @@ public class KeeperManager implements Listener {
                 && !plugin.isKeeperRole(p) && !plugin.isPrisoner(p);
     }
 
+    /** Keepers appear around everyone except spectators, Soul Keeper players and prisoners. */
+    private boolean spawnsFor(Player p) {
+        return p.getGameMode() != GameMode.SPECTATOR && !plugin.isKeeperRole(p) && !plugin.isPrisoner(p);
+    }
+
+    /** Other plugins (region or mob blockers) must not stop Soul Keepers from spawning. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onKeeperSpawn(CreatureSpawnEvent e) {
+        if (e.isCancelled() && isKeeperMob(e.getEntity())) e.setCancelled(false);
+    }
+
     // ---- spawning -----------------------------------------------------
 
     private void spawnTick() {
@@ -58,12 +71,19 @@ public class KeeperManager implements Listener {
         int max = plugin.getConfig().getInt("keepers.max-per-player", 3);
         ThreadLocalRandom rng = ThreadLocalRandom.current();
 
+        // hostile mobs cannot exist on Peaceful, so keep the Underworld off it
+        if (plugin.getConfig().getBoolean("keepers.fix-peaceful", true)
+                && plugin.underworld().getDifficulty() == Difficulty.PEACEFUL) {
+            plugin.underworld().setDifficulty(Difficulty.EASY);
+            plugin.getLogger().info("The Underworld was on Peaceful, which deletes Soul Keepers. Set it to Easy.");
+        }
+
         for (Player p : plugin.underworld().getPlayers()) {
-            if (!isIntruder(p)) continue;
+            if (!spawnsFor(p)) continue;
             long nearby = p.getNearbyEntities(40, 30, 40).stream().filter(this::isKeeperMob).count();
             if (nearby >= max) continue;
 
-            for (int attempt = 0; attempt < 8; attempt++) {
+            for (int attempt = 0; attempt < 24; attempt++) {
                 double angle = rng.nextDouble(Math.PI * 2);
                 double dist = rng.nextDouble(14, 24);
                 int x = p.getLocation().getBlockX() + (int) (Math.cos(angle) * dist);
@@ -72,14 +92,14 @@ public class KeeperManager implements Listener {
                 int py = p.getLocation().getBlockY();
                 Location loc = UnderworldPlugin.findGround(p.getWorld(), x, z, Math.min(py + 10, 112), Math.max(py - 20, 2));
                 if (loc == null) continue;
-                spawnKeeper(loc, p);
+                spawnKeeper(loc, isIntruder(p) ? p : null);
                 break;
             }
         }
     }
 
-    public void spawnKeeper(Location loc, Player target) {
-        loc.getWorld().spawn(loc, WitherSkeleton.class, k -> {
+    public WitherSkeleton spawnKeeper(Location loc, Player target) {
+        WitherSkeleton keeper = loc.getWorld().spawn(loc, WitherSkeleton.class, k -> {
             k.getPersistentDataContainer().set(plugin.keyKeeperMob, PersistentDataType.BYTE, (byte) 1);
             k.customName(UnderworldPlugin.msg("Soul Keeper", NamedTextColor.DARK_AQUA));
             k.setCustomNameVisible(true);
@@ -97,6 +117,7 @@ public class KeeperManager implements Listener {
         });
         loc.getWorld().spawnParticle(Particle.SOUL, loc.clone().add(0, 1, 0), 25, 0.3, 0.8, 0.3, 0.02);
         loc.getWorld().playSound(loc, Sound.ENTITY_WITHER_SKELETON_AMBIENT, 1f, 0.5f);
+        return keeper;
     }
 
     @EventHandler(ignoreCancelled = true)

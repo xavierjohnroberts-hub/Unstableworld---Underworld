@@ -20,6 +20,8 @@ totem:
 
 keepers:
   enabled: true
+  # If the Underworld is on Peaceful (which deletes all hostile mobs), switch it to Easy automatically
+  fix-peaceful: true
   # How often Soul Keepers are sent after intruders
   spawn-interval-seconds: 20
   # Max keepers hunting one player at a time

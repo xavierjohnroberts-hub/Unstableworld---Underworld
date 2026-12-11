@@ -32,7 +32,7 @@ import org.bukkit.persistence.PersistentDataType;
 /** Four shrines, each holding one piece of the Soulkeeper's armour. */
 public class ShrineListener implements Listener {
 
-    public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots");
+    public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots", "mace");
 
     private final UnderworldPlugin plugin;
 
@@ -90,7 +90,7 @@ public class ShrineListener implements Listener {
         plugin.getConfig().set("shrines-claimed." + piece, claimed);
         plugin.saveConfig();
 
-        ItemStack armor = armor(piece);
+        ItemStack armor = piece.equals("mace") ? plugin.items().mace() : armor(piece);
         for (ItemStack left : p.getInventory().addItem(armor).values()) {
             p.getWorld().dropItemNaturally(p.getLocation(), left);
         }
@@ -99,7 +99,8 @@ public class ShrineListener implements Listener {
         centre.getWorld().strikeLightningEffect(centre);
         centre.getWorld().spawnParticle(Particle.SOUL, centre, 60, 0.5, 0.8, 0.5, 0.04);
         centre.getWorld().playSound(centre, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1f, 0.6f);
-        Bukkit.broadcast(UnderworldPlugin.msg(p.getName() + " has taken the Soulkeeper's " + label(piece) + " from its shrine.", NamedTextColor.DARK_AQUA));
+        String prize = piece.equals("mace") ? "the Soul Bound Mace" : "the Soulkeeper's " + label(piece);
+        Bukkit.broadcast(UnderworldPlugin.msg(p.getName() + " has taken " + prize + " from its shrine.", NamedTextColor.DARK_AQUA));
     }
 
     private void particleTick() {

@@ -85,7 +85,7 @@ public class UnderworldGenerator extends ChunkGenerator {
         return n;
     }
 
-    private static boolean inMaze(int x, int z) {
+    public static boolean inMaze(int x, int z) {
         return x >= MAZE_MIN_X && x < MAZE_MIN_X + MAZE_SIZE && z >= MAZE_MIN_Z && z < MAZE_MIN_Z + MAZE_SIZE;
     }
 

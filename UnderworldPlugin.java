@@ -28,6 +28,7 @@ public final class UnderworldPlugin extends JavaPlugin {
     public NamespacedKey keyQuestBlade;
     public NamespacedKey keyGuardianOwner;
     public NamespacedKey keyRetrimmed;
+    public NamespacedKey keyMace;
 
     private World underworld;
     private Items items;
@@ -52,6 +53,7 @@ public final class UnderworldPlugin extends JavaPlugin {
         keyQuestBlade = new NamespacedKey(this, "quest_blade");
         keyGuardianOwner = new NamespacedKey(this, "guardian_owner");
         keyRetrimmed = new NamespacedKey(this, "forge_trim");
+        keyMace = new NamespacedKey(this, "soul_bound_mace");
 
         items = new Items(this);
 
@@ -65,6 +67,12 @@ public final class UnderworldPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+
+        if (getConfig().getBoolean("keepers.fix-peaceful", true) && underworld.getDifficulty() == org.bukkit.Difficulty.PEACEFUL) {
+            underworld.setDifficulty(org.bukkit.Difficulty.EASY);
+            getLogger().info("The Underworld was on Peaceful, which deletes Soul Keepers. Set it to Easy.");
+        }
+        getLogger().info("UnderworldSMP " + getPluginMeta().getVersion() + " ready. World: " + underworld.getName() + ", difficulty: " + underworld.getDifficulty());
 
         keepers = new KeeperManager(this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
@@ -189,13 +197,19 @@ public final class UnderworldPlugin extends JavaPlugin {
     public static Location findGround(World w, int x, int z, int fromY, int toY) {
         for (int y = fromY; y >= toY; y--) {
             Block b = w.getBlockAt(x, y, z);
-            if (b.getType().isSolid()
-                    && b.getRelative(0, 1, 0).getType().isAir()
-                    && b.getRelative(0, 2, 0).getType().isAir()) {
+            if (b.getType().isSolid() && isOpen(b.getRelative(0, 1, 0)) && isOpen(b.getRelative(0, 2, 0))) {
                 return new Location(w, x + 0.5, y + 1, z + 0.5);
             }
         }
         return null;
+    }
+
+    /** Air, or something walk-through such as a snow layer, roots or sprouts (never lava, water or fire). */
+    private static boolean isOpen(Block b) {
+        org.bukkit.Material type = b.getType();
+        if (type.isAir()) return true;
+        if (type.isSolid() || b.isLiquid()) return false;
+        return type != org.bukkit.Material.SOUL_FIRE && type != org.bukkit.Material.FIRE;
     }
 
     /** A safe standing spot near the middle of the Underworld. */

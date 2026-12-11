@@ -2,6 +2,7 @@ package dev.underworld;
 
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Sound;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -10,6 +11,7 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
@@ -27,8 +29,15 @@ public class ProtectionListener implements Listener {
         this.plugin = plugin;
     }
 
-    private boolean deny(Player p) {
-        if (!plugin.inUnderworld(p) || plugin.canBuild(p)) return false;
+    private boolean deny(Player p, Block block) {
+        if (!plugin.inUnderworld(p)) return false;
+        // the Labyrinth can never be changed, Soul Totem or not (admins excepted so they can set it up)
+        if (UnderworldGenerator.inMaze(block.getX(), block.getZ()) && !p.hasPermission("underworld.admin")) {
+            p.sendActionBar(UnderworldPlugin.msg("The Labyrinth cannot be broken or built in. Not even with a Soul Totem.", NamedTextColor.DARK_AQUA));
+            p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.6f, 0.5f);
+            return true;
+        }
+        if (plugin.canBuild(p)) return false;
         p.sendActionBar(UnderworldPlugin.msg("The Underworld resists you. Hold your Soul Totem in your off-hand.", NamedTextColor.DARK_AQUA));
         p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.6f, 0.5f);
         return true;
@@ -41,22 +50,22 @@ public class ProtectionListener implements Listener {
             e.setCancelled(true);
             return;
         }
-        if (deny(e.getPlayer())) e.setCancelled(true);
+        if (deny(e.getPlayer(), e.getBlock())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
-        if (deny(e.getPlayer())) e.setCancelled(true);
+        if (deny(e.getPlayer(), e.getBlock())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBucketEmpty(PlayerBucketEmptyEvent e) {
-        if (deny(e.getPlayer())) e.setCancelled(true);
+        if (deny(e.getPlayer(), e.getBlock())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBucketFill(PlayerBucketFillEvent e) {
-        if (deny(e.getPlayer())) e.setCancelled(true);
+        if (deny(e.getPlayer(), e.getBlock())) e.setCancelled(true);
     }
 
     // Explosions never damage Underworld terrain
@@ -95,6 +104,20 @@ public class ProtectionListener implements Listener {
         if (armor == null || template == null || !armor.hasItemMeta()) return;
         if (!armor.getItemMeta().getPersistentDataContainer().has(plugin.keyRetrimmed, PersistentDataType.BYTE)) return;
         if (template.getType().name().endsWith("_ARMOR_TRIM_SMITHING_TEMPLATE")) e.setResult(null);
+    }
+
+    // The Soul Bound Mace stays with its carrier through death
+    @EventHandler
+    public void onDeathKeepMace(PlayerDeathEvent e) {
+        if (e.getKeepInventory()) return;
+        java.util.Iterator<ItemStack> it = e.getDrops().iterator();
+        while (it.hasNext()) {
+            ItemStack item = it.next();
+            if (plugin.items().isMace(item)) {
+                it.remove();
+                e.getItemsToKeep().add(item);
+            }
+        }
     }
 
     // A Soul Totem is not a Totem of Undying
