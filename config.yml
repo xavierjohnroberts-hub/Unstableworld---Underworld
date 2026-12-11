@@ -1,0 +1,78 @@
+# Name of the Underworld world (created automatically on first start)
+world-name: underworld
+
+# Falling into the void under any Nether world drops you into the Underworld
+entry-from-nether-void: true
+
+totem:
+  # Seconds you must stand still (sneak + right-click with the totem in your MAIN hand) to escape
+  escape-seconds: 5
+
+keepers:
+  enabled: true
+  # How often Soul Keepers are sent after intruders
+  spawn-interval-seconds: 20
+  # Max keepers hunting one player at a time
+  max-per-player: 3
+  # Soul Fragments dropped when a player kills a keeper (random 1..max)
+  max-fragment-drop: 2
+  # A keeper's killing blow captures the player instead of killing them
+  # (only works once an admin has run /underworld setprison)
+  capture-minutes: 10
+  # Prisoners are pulled back if they get further than this from the prison point
+  prison-radius: 6
+
+forge:
+  # Hold a normal Totem of Undying and right-click the Forge
+  totem-cost: 8
+  one-totem-per-player: true
+  # Hold the base item and right-click the Forge. Enchant names are vanilla ids.
+  upgrades:
+    blade:
+      material: NETHERITE_SWORD
+      cost: 16
+      name: "Soulforged Blade"
+      enchants:
+        sharpness: 7
+        fire_aspect: 3
+        looting: 4
+        unbreaking: 5
+    axe:
+      material: NETHERITE_AXE
+      cost: 16
+      name: "Soulforged Axe"
+      enchants:
+        sharpness: 7
+        efficiency: 6
+        unbreaking: 5
+    pickaxe:
+      material: NETHERITE_PICKAXE
+      cost: 12
+      name: "Soulforged Pickaxe"
+      enchants:
+        efficiency: 7
+        fortune: 4
+        unbreaking: 5
+    chestplate:
+      material: NETHERITE_CHESTPLATE
+      cost: 20
+      name: "Soulforged Chestplate"
+      enchants:
+        protection: 6
+        unbreaking: 5
+
+shrines:
+  # true: each shrine gives its armour piece once, to the first player who claims it
+  # false: every player can claim each piece once
+  one-of-a-kind: true
+
+# The Trial of the Forge: right-click the Forge with an EMPTY hand to begin
+quest:
+  enabled: true
+  keeper-kills: 15
+  guardian-health: 150
+  # Soul Fragments needed (with a netherite sword) for the final blade
+  blade-cost: 24
+  # Soulbrand uses the texture from the UnderworldPack resource pack.
+  # Set to false if players will not have the pack (it then looks like a netherite sword).
+  custom-texture: true

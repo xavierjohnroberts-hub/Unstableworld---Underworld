@@ -1,0 +1,18 @@
+name: UnderworldSMP
+version: '${version}'
+main: dev.underworld.UnderworldPlugin
+api-version: '26.3'
+description: An Underworld beneath the Nether - Soul Keepers, the Forge and Soul Totems.
+commands:
+  underworld:
+    description: Underworld admin command
+    usage: /<command> <give|setforge|setprison|setshrine|resetshrine|questreset|release|keeper|tp|reload>
+    permission: underworld.admin
+    aliases: [uw]
+permissions:
+  underworld.admin:
+    description: Use /underworld
+    default: op
+  underworld.bypass:
+    description: Break and place blocks in the Underworld without a Soul Totem
+    default: op

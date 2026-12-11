@@ -1,0 +1,143 @@
+package dev.underworld;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+public class UnderworldCommand implements TabExecutor {
+
+    private static final List<String> SUBS = List.of("give", "setforge", "setprison", "setshrine", "resetshrine", "questreset", "release", "keeper", "tp", "reload");
+    private final UnderworldPlugin plugin;
+
+    public UnderworldCommand(UnderworldPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private void tell(CommandSender s, String text, NamedTextColor color) {
+        s.sendMessage(UnderworldPlugin.msg(text, color));
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0) {
+            tell(sender, "/underworld give <totem|fragment|blade> [player] [amount]", NamedTextColor.GRAY);
+            tell(sender, "/underworld questreset <player> - restart their Trial of the Forge", NamedTextColor.GRAY);
+            tell(sender, "/underworld setforge - the block you are looking at becomes the Forge", NamedTextColor.GRAY);
+            tell(sender, "/underworld setprison - where captured players are held", NamedTextColor.GRAY);
+            tell(sender, "/underworld setshrine <helmet|chestplate|leggings|boots> - the block you are looking at becomes that shrine", NamedTextColor.GRAY);
+            tell(sender, "/underworld resetshrine <piece> - refill a shrine", NamedTextColor.GRAY);
+            tell(sender, "/underworld release <player>", NamedTextColor.GRAY);
+            tell(sender, "/underworld keeper <player> - toggle the Soul Keeper role", NamedTextColor.GRAY);
+            tell(sender, "/underworld tp [player] - send to the Underworld", NamedTextColor.GRAY);
+            tell(sender, "/underworld reload", NamedTextColor.GRAY);
+            return true;
+        }
+
+        switch (args[0].toLowerCase()) {
+            case "give" -> {
+                if (args.length < 2) { tell(sender, "Usage: /underworld give <totem|fragment> [player] [amount]", NamedTextColor.RED); return true; }
+                Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : (sender instanceof Player sp ? sp : null);
+                if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
+                if (args[1].equalsIgnoreCase("totem")) {
+                    target.getInventory().addItem(plugin.items().soulTotem(target));
+                    tell(sender, "Gave " + target.getName() + " a Soul Totem bound to them.", NamedTextColor.AQUA);
+                } else if (args[1].equalsIgnoreCase("fragment")) {
+                    int amount = 1;
+                    if (args.length >= 4) {
+                        try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[3]))); }
+                        catch (NumberFormatException ex) { tell(sender, "Amount must be a number.", NamedTextColor.RED); return true; }
+                    }
+                    target.getInventory().addItem(plugin.items().fragment(amount));
+                    tell(sender, "Gave " + target.getName() + " " + amount + " Soul Fragment(s).", NamedTextColor.AQUA);
+                } else if (args[1].equalsIgnoreCase("blade")) {
+                    target.getInventory().addItem(plugin.quest().blade());
+                    tell(sender, "Gave " + target.getName() + " Soulbrand.", NamedTextColor.AQUA);
+                } else {
+                    tell(sender, "Give what? totem, fragment or blade.", NamedTextColor.RED);
+                }
+            }
+            case "setforge" -> {
+                if (!(sender instanceof Player p)) { tell(sender, "Players only.", NamedTextColor.RED); return true; }
+                Block block = p.getTargetBlockExact(6);
+                if (block == null) { tell(sender, "Look at a block within 6 blocks.", NamedTextColor.RED); return true; }
+                plugin.saveLoc("locations.forge", block.getLocation());
+                tell(sender, "The Forge is now the " + block.getType() + " at " + block.getX() + ", " + block.getY() + ", " + block.getZ() + ".", NamedTextColor.AQUA);
+            }
+            case "setprison" -> {
+                if (!(sender instanceof Player p)) { tell(sender, "Players only.", NamedTextColor.RED); return true; }
+                plugin.saveLoc("locations.prison", p.getLocation());
+                tell(sender, "Prison set where you stand. Captured players will be held here.", NamedTextColor.AQUA);
+            }
+            case "setshrine" -> {
+                if (!(sender instanceof Player p)) { tell(sender, "Players only.", NamedTextColor.RED); return true; }
+                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld setshrine <helmet|chestplate|leggings|boots>", NamedTextColor.RED); return true; }
+                Block block = p.getTargetBlockExact(6);
+                if (block == null) { tell(sender, "Look at a block within 6 blocks.", NamedTextColor.RED); return true; }
+                String piece = args[1].toLowerCase();
+                plugin.saveLoc("locations.shrines." + piece, block.getLocation());
+                plugin.shrines().reset(piece);
+                tell(sender, "The " + piece + " shrine is now the " + block.getType() + " at " + block.getX() + ", " + block.getY() + ", " + block.getZ() + ".", NamedTextColor.AQUA);
+            }
+            case "resetshrine" -> {
+                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld resetshrine <helmet|chestplate|leggings|boots>", NamedTextColor.RED); return true; }
+                plugin.shrines().reset(args[1].toLowerCase());
+                tell(sender, "The " + args[1].toLowerCase() + " shrine holds its relic again.", NamedTextColor.AQUA);
+            }
+            case "questreset" -> {
+                Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
+                plugin.quest().reset(target);
+                tell(sender, "Reset the Trial of the Forge for " + target.getName() + ".", NamedTextColor.AQUA);
+            }
+            case "release" -> {
+                Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
+                if (!plugin.isPrisoner(target)) { tell(sender, target.getName() + " is not a prisoner.", NamedTextColor.RED); return true; }
+                plugin.keepers().release(target, true);
+                tell(sender, "Released " + target.getName() + ".", NamedTextColor.AQUA);
+            }
+            case "keeper" -> {
+                Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
+                boolean now = !plugin.isKeeperRole(target);
+                plugin.setKeeperRole(target, now);
+                tell(sender, target.getName() + (now ? " is now a Soul Keeper." : " is no longer a Soul Keeper."), NamedTextColor.AQUA);
+            }
+            case "tp" -> {
+                Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : (sender instanceof Player sp ? sp : null);
+                if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
+                target.teleportAsync(plugin.safeUnderworldSpot());
+                tell(sender, "Sent " + target.getName() + " to the Underworld.", NamedTextColor.AQUA);
+            }
+            case "reload" -> {
+                plugin.reloadConfig();
+                tell(sender, "Config reloaded. (Keeper spawn interval needs a restart.)", NamedTextColor.AQUA);
+            }
+            default -> tell(sender, "Unknown subcommand. Try /underworld", NamedTextColor.RED);
+        }
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length == 1) {
+            for (String s : SUBS) if (s.startsWith(args[0].toLowerCase())) out.add(s);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            for (String s : List.of("totem", "fragment", "blade")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("setshrine") || args[0].equalsIgnoreCase("resetshrine"))) {
+            for (String s : ShrineListener.PIECES) if (s.startsWith(args[1].toLowerCase())) out.add(s);
+        } else if ((args.length == 2 && List.of("release", "keeper", "tp", "questreset").contains(args[0].toLowerCase()))
+                || (args.length == 3 && args[0].equalsIgnoreCase("give"))) {
+            String prefix = args[args.length - 1].toLowerCase();
+            for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
+        }
+        return out;
+    }
+}
