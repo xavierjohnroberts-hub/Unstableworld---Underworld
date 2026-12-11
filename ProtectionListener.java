@@ -150,33 +150,6 @@ public class ProtectionListener implements Listener {
         if (template.getType().name().endsWith("_ARMOR_TRIM_SMITHING_TEMPLATE")) e.setResult(null);
     }
 
-    // Soul Stacker: held on the cursor and clicked onto a stackable item, it lets that stack hold 99
-    @EventHandler(ignoreCancelled = true)
-    public void onStackerClick(InventoryClickEvent e) {
-        ItemStack cursor = e.getCursor();
-        ItemStack target = e.getCurrentItem();
-        if (!plugin.items().isStacker(cursor) || target == null || target.getType().isAir()) return;
-        if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (e.getClickedInventory() == null || e.getClickedInventory().getType() != InventoryType.PLAYER) return;
-        e.setCancelled(true);
-        if (plugin.items().isStacker(target)) return;
-        ItemMeta meta = target.getItemMeta();
-        if (target.getType().getMaxStackSize() <= 1 || meta == null) {
-            p.sendMessage(UnderworldPlugin.msg("The Soul Stacker does nothing to items that cannot stack.", NamedTextColor.RED));
-            p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.7f, 0.5f);
-            return;
-        }
-        if (meta.hasMaxStackSize() && meta.getMaxStackSize() >= Items.STACKER_SIZE) {
-            p.sendMessage(UnderworldPlugin.msg("That item already stacks to " + Items.STACKER_SIZE + ".", NamedTextColor.GRAY));
-            return;
-        }
-        meta.setMaxStackSize(Items.STACKER_SIZE);
-        target.setItemMeta(meta);
-        e.setCurrentItem(target);
-        p.playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.8f, 1.4f);
-        p.sendMessage(UnderworldPlugin.msg("That stack can now hold " + Items.STACKER_SIZE + ".", NamedTextColor.AQUA));
-    }
-
     // The Soul Bound Mace stays with its carrier through death
     @EventHandler
     public void onDeathKeepMace(PlayerDeathEvent e) {

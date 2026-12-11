@@ -26,7 +26,7 @@ public class UnderworldCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            tell(sender, "/underworld give <totem|fragment|blade|mace|elytra|spear|stacker|armor|helmet|chestplate|leggings|boots> [player] [amount]", NamedTextColor.GRAY);
+            tell(sender, "/underworld give <totem|fragment|blade|mace|elytra|spear|armor|helmet|chestplate|leggings|boots> [player] [amount]", NamedTextColor.GRAY);
             tell(sender, "/underworld questreset <player> - restart their Trial of the Forge", NamedTextColor.GRAY);
             tell(sender, "/underworld queststart [player] - start the Trial for a player", NamedTextColor.GRAY);
             tell(sender, "/underworld queststage <player> <1-5> - jump a player to a step of the Trial", NamedTextColor.GRAY);
@@ -39,7 +39,7 @@ public class UnderworldCommand implements TabExecutor {
             tell(sender, "/underworld resetlimits - let limited items be forged again", NamedTextColor.GRAY);
             tell(sender, "/underworld setforge - the block you are looking at becomes the Forge", NamedTextColor.GRAY);
             tell(sender, "/underworld setprison - where captured players are held", NamedTextColor.GRAY);
-            tell(sender, "/underworld setshrine <helmet|chestplate|leggings|boots|mace|elytra|spear|stacker> - the block you are looking at becomes that shrine", NamedTextColor.GRAY);
+            tell(sender, "/underworld setshrine <helmet|chestplate|leggings|boots|mace|elytra|spear> - the block you are looking at becomes that shrine", NamedTextColor.GRAY);
             tell(sender, "/underworld resetshrine <piece> - refill a shrine", NamedTextColor.GRAY);
             tell(sender, "/underworld shrineenchant - list or change the enchantments on shrine armour and the mace", NamedTextColor.GRAY);
             tell(sender, "/underworld setclaimed <piece> <player|none> - mark a shrine as claimed by someone, or unclaimed", NamedTextColor.GRAY);
@@ -81,9 +81,6 @@ public class UnderworldCommand implements TabExecutor {
                 } else if (args[1].equalsIgnoreCase("spear")) {
                     target.getInventory().addItem(plugin.items().spear());
                     tell(sender, "Gave " + target.getName() + " the Soulkeeper's Spear.", NamedTextColor.AQUA);
-                } else if (args[1].equalsIgnoreCase("stacker")) {
-                    target.getInventory().addItem(plugin.items().stacker());
-                    tell(sender, "Gave " + target.getName() + " the Soul Stacker.", NamedTextColor.AQUA);
                 } else if (args[1].equalsIgnoreCase("elytra")) {
                     target.getInventory().addItem(plugin.items().elytra());
                     tell(sender, "Gave " + target.getName() + " the Soulkeeper's Elytra.", NamedTextColor.AQUA);
@@ -94,7 +91,7 @@ public class UnderworldCommand implements TabExecutor {
                     target.getInventory().addItem(plugin.quest().blade());
                     tell(sender, "Gave " + target.getName() + " Soulbrand.", NamedTextColor.AQUA);
                 } else {
-                    tell(sender, "Give what? totem, fragment, blade, mace, elytra, spear, stacker, armor, helmet, chestplate, leggings or boots.", NamedTextColor.RED);
+                    tell(sender, "Give what? totem, fragment, blade, mace, elytra, spear, armor, helmet, chestplate, leggings or boots.", NamedTextColor.RED);
                 }
             }
             case "setforge" -> {
@@ -111,7 +108,7 @@ public class UnderworldCommand implements TabExecutor {
             }
             case "setshrine" -> {
                 if (!(sender instanceof Player p)) { tell(sender, "Players only.", NamedTextColor.RED); return true; }
-                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld setshrine <helmet|chestplate|leggings|boots|mace|elytra|spear|stacker>", NamedTextColor.RED); return true; }
+                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld setshrine <helmet|chestplate|leggings|boots|mace|elytra|spear>", NamedTextColor.RED); return true; }
                 Block block = p.getTargetBlockExact(6);
                 if (block == null) { tell(sender, "Look at a block within 6 blocks.", NamedTextColor.RED); return true; }
                 String piece = args[1].toLowerCase();
@@ -156,7 +153,7 @@ public class UnderworldCommand implements TabExecutor {
                 tell(sender, "This applies to pieces claimed from now on, not ones already taken.", NamedTextColor.GRAY);
             }
             case "setclaimed" -> {
-                if (args.length < 3 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld setclaimed <helmet|chestplate|leggings|boots|mace|elytra|spear|stacker> <player|none>", NamedTextColor.RED); return true; }
+                if (args.length < 3 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld setclaimed <helmet|chestplate|leggings|boots|mace|elytra|spear> <player|none>", NamedTextColor.RED); return true; }
                 String piece = args[1].toLowerCase();
                 if (args[2].equalsIgnoreCase("none")) {
                     plugin.shrines().reset(piece);
@@ -167,7 +164,7 @@ public class UnderworldCommand implements TabExecutor {
                 }
             }
             case "removeshrine" -> {
-                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld removeshrine <helmet|chestplate|leggings|boots|mace|elytra|spear|stacker>", NamedTextColor.RED); return true; }
+                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld removeshrine <helmet|chestplate|leggings|boots|mace|elytra|spear>", NamedTextColor.RED); return true; }
                 String piece = args[1].toLowerCase();
                 if (plugin.loadLoc("locations.shrines." + piece) == null && !plugin.getConfig().contains("locations.shrines." + piece)) {
                     tell(sender, "There is no " + piece + " shrine set.", NamedTextColor.RED);
@@ -179,7 +176,7 @@ public class UnderworldCommand implements TabExecutor {
                 tell(sender, "The " + piece + " shrine is gone. That block is ordinary again and nobody received the armour.", NamedTextColor.AQUA);
             }
             case "resetshrine" -> {
-                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld resetshrine <helmet|chestplate|leggings|boots|mace|elytra|spear|stacker>", NamedTextColor.RED); return true; }
+                if (args.length < 2 || !ShrineListener.PIECES.contains(args[1].toLowerCase())) { tell(sender, "Usage: /underworld resetshrine <helmet|chestplate|leggings|boots|mace|elytra|spear>", NamedTextColor.RED); return true; }
                 plugin.shrines().reset(args[1].toLowerCase());
                 tell(sender, "The " + args[1].toLowerCase() + " shrine holds its relic again.", NamedTextColor.AQUA);
             }
@@ -343,7 +340,7 @@ public class UnderworldCommand implements TabExecutor {
         if (args.length == 1) {
             for (String s : SUBS) if (s.startsWith(args[0].toLowerCase())) out.add(s);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
-            for (String s : List.of("totem", "fragment", "blade", "mace", "elytra", "spear", "stacker", "armor", "helmet", "chestplate", "leggings", "boots")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
+            for (String s : List.of("totem", "fragment", "blade", "mace", "elytra", "spear", "armor", "helmet", "chestplate", "leggings", "boots")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("shrineenchant")) {
             for (String s : List.of("armor", "helmet", "chestplate", "leggings", "boots", "mace", "elytra", "spear")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
         } else if (args.length == 3 && args[0].equalsIgnoreCase("shrineenchant")) {
