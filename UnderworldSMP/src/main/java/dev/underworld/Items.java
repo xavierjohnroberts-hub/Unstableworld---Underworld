@@ -1,0 +1,87 @@
+package dev.underworld;
+
+import java.util.List;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+public class Items {
+
+    private final UnderworldPlugin plugin;
+
+    public Items(UnderworldPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private static Component plain(String text, NamedTextColor color) {
+        return Component.text(text, color).decoration(TextDecoration.ITALIC, false);
+    }
+
+    public ItemStack soulTotem(Player owner) {
+        ItemStack item = new ItemStack(Material.TOTEM_OF_UNDYING);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(plain("Soul Totem", NamedTextColor.AQUA));
+        meta.lore(List.of(
+                plain("Bound to " + owner.getName(), NamedTextColor.DARK_AQUA),
+                plain("Off-hand: break and place blocks in the Underworld", NamedTextColor.GRAY),
+                plain("Main hand: sneak + right-click to escape", NamedTextColor.GRAY),
+                plain("It will not save you from death.", NamedTextColor.DARK_GRAY)));
+        meta.setEnchantmentGlintOverride(true);
+        meta.getPersistentDataContainer().set(plugin.keyTotemOwner, PersistentDataType.STRING, owner.getUniqueId().toString());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public boolean isSoulTotem(ItemStack item) {
+        return item != null && item.getType() == Material.TOTEM_OF_UNDYING && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(plugin.keyTotemOwner, PersistentDataType.STRING);
+    }
+
+    public boolean isOwnTotem(ItemStack item, Player p) {
+        if (!isSoulTotem(item)) return false;
+        String owner = item.getItemMeta().getPersistentDataContainer().get(plugin.keyTotemOwner, PersistentDataType.STRING);
+        return p.getUniqueId().toString().equals(owner);
+    }
+
+    public ItemStack fragment(int amount) {
+        ItemStack item = new ItemStack(Material.ECHO_SHARD, amount);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(plain("Soul Fragment", NamedTextColor.LIGHT_PURPLE));
+        meta.lore(List.of(plain("Torn from a Soul Keeper. The Forge hungers for these.", NamedTextColor.GRAY)));
+        meta.setEnchantmentGlintOverride(true);
+        meta.getPersistentDataContainer().set(plugin.keyFragment, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public boolean isFragment(ItemStack item) {
+        return item != null && item.getType() == Material.ECHO_SHARD && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(plugin.keyFragment, PersistentDataType.BYTE);
+    }
+
+    public int countFragments(Player p) {
+        int total = 0;
+        for (ItemStack item : p.getInventory().getContents()) {
+            if (isFragment(item)) total += item.getAmount();
+        }
+        return total;
+    }
+
+    /** Removes fragments; call only after checking countFragments. */
+    public void takeFragments(Player p, int amount) {
+        ItemStack[] contents = p.getInventory().getContents();
+        for (int i = 0; i < contents.length && amount > 0; i++) {
+            ItemStack item = contents[i];
+            if (!isFragment(item)) continue;
+            int take = Math.min(amount, item.getAmount());
+            amount -= take;
+            if (take >= item.getAmount()) p.getInventory().setItem(i, null);
+            else item.setAmount(item.getAmount() - take);
+        }
+    }
+}
