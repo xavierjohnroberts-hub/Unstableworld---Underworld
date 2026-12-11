@@ -11,6 +11,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -67,6 +68,23 @@ public class ProtectionListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent e) {
         if (e.getBlock().getWorld().equals(plugin.underworld())) e.blockList().clear();
+    }
+
+    // No teleport commands out of (or into) the Underworld
+    @EventHandler(ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        if (!plugin.inUnderworld(p)) return;
+        String label = e.getMessage().substring(1).trim().split(" ")[0].toLowerCase();
+        int colon = label.indexOf(':');
+        if (colon >= 0) label = label.substring(colon + 1); // e.g. essentials:home
+        for (String blocked : plugin.getConfig().getStringList("blocked-commands")) {
+            if (blocked.equalsIgnoreCase(label)) {
+                e.setCancelled(true);
+                p.sendMessage(UnderworldPlugin.msg("That command has no power in the Underworld.", NamedTextColor.RED));
+                return;
+            }
+        }
     }
 
     // A trim given by the Forge (or a shrine) can never be replaced

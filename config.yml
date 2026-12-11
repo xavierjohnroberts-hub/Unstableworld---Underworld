@@ -4,6 +4,16 @@ world-name: underworld
 # Falling into the void under any Nether world drops you into the Underworld
 entry-from-nether-void: true
 
+# Commands nobody can use while inside the Underworld (without the slash)
+blocked-commands:
+  - home
+  - homes
+  - tpa
+  - tpahere
+  - tpaccept
+  - tpyes
+  - spawn
+
 totem:
   # Seconds you must stand still (sneak + right-click with the totem in your MAIN hand) to escape
   escape-seconds: 5
