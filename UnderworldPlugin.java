@@ -56,6 +56,7 @@ public final class UnderworldPlugin extends JavaPlugin {
         keyMace = new NamespacedKey(this, "soul_bound_mace");
 
         items = new Items(this);
+        ensureEnchantDefaults();
 
         String worldName = getConfig().getString("world-name", "underworld");
         underworld = new WorldCreator(worldName)
@@ -155,6 +156,51 @@ public final class UnderworldPlugin extends JavaPlugin {
         Location forge = loadLoc("locations.forge");
         return forge != null && block.getWorld().equals(forge.getWorld())
                 && block.getX() == forge.getBlockX() && block.getY() == forge.getBlockY() && block.getZ() == forge.getBlockZ();
+    }
+
+    // ---- shrine prize enchantments (editable with /underworld shrineenchant) ----
+
+    /** Writes the default enchantments into config.yml the first time, so they can be edited. */
+    private void ensureEnchantDefaults() {
+        boolean changed = false;
+        if (getConfig().get("shrines.armor-enchants", null) == null && !getConfig().getBoolean("shrines.enchants-written", false)) {
+            getConfig().set("shrines.armor-enchants.protection", 5);
+            getConfig().set("shrines.armor-enchants.fire_protection", 4);
+            getConfig().set("shrines.armor-enchants.projectile_protection", 4);
+            getConfig().set("shrines.armor-unbreakable", true);
+            getConfig().set("shrines.mace-enchants.density", 7);
+            getConfig().set("shrines.mace-enchants.breach", 5);
+            getConfig().set("shrines.mace-enchants.wind_burst", 4);
+            getConfig().set("shrines.mace-enchants.fire_aspect", 3);
+            getConfig().set("shrines.mace-unbreakable", true);
+            getConfig().set("shrines.enchants-written", true);
+            changed = true;
+        }
+        if (changed) saveConfig();
+    }
+
+    public static org.bukkit.enchantments.Enchantment enchantment(String name) {
+        try {
+            return io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.ENCHANTMENT)
+                    .get(NamespacedKey.minecraft(name.toLowerCase()));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /** kind is "armor" or "mace". Puts that prize's configured enchantments on the item. */
+    public void applyShrineEnchants(org.bukkit.inventory.meta.ItemMeta meta, String kind) {
+        org.bukkit.configuration.ConfigurationSection section = getConfig().getConfigurationSection("shrines." + kind + "-enchants");
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                org.bukkit.enchantments.Enchantment ench = enchantment(key);
+                int level = section.getInt(key);
+                if (ench == null) { getLogger().warning("Unknown enchantment in config: " + key); continue; }
+                if (level > 0) meta.addEnchant(ench, Math.min(level, 255), true);
+            }
+        }
+        meta.setUnbreakable(getConfig().getBoolean("shrines." + kind + "-unbreakable", true));
     }
 
     // ---- server-wide forging limits -----------------------------------

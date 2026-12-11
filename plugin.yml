@@ -6,7 +6,7 @@ description: An Underworld beneath the Nether - Soul Keepers, the Forge and Soul
 commands:
   underworld:
     description: Underworld admin command
-    usage: /<command> <give|setforge|setprison|setshrine|resetshrine|removeshrine|questreset|testkeeper|spawnkeeper|trim|places|limit|resetlimits|release|keeper|tp|reload>
+    usage: /<command> <give|setforge|setprison|setshrine|resetshrine|removeshrine|shrineenchant|questreset|testkeeper|spawnkeeper|trim|places|limit|resetlimits|release|keeper|tp|reload>
     permission: underworld.admin
     aliases: [uw]
 permissions:

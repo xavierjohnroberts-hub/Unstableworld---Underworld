@@ -73,12 +73,20 @@ public class Items {
         meta.lore(List.of(
                 plain("Bound to the soul of whoever carries it.", NamedTextColor.DARK_AQUA),
                 plain("It stays with you through death.", NamedTextColor.GRAY)));
-        meta.addEnchant(Enchantment.DENSITY, 7, true);
-        meta.addEnchant(Enchantment.BREACH, 5, true);
-        meta.addEnchant(Enchantment.WIND_BURST, 4, true);
-        meta.addEnchant(Enchantment.FIRE_ASPECT, 3, true);
-        meta.setUnbreakable(true);
+        plugin.applyShrineEnchants(meta, "mace");
         meta.getPersistentDataContainer().set(plugin.keyMace, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public ItemStack elytra() {
+        ItemStack item = new ItemStack(Material.ELYTRA);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("Soulkeeper's Elytra", NamedTextColor.AQUA)
+                .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, true));
+        meta.lore(List.of(plain("Wings that never wear out.", NamedTextColor.DARK_AQUA)));
+        plugin.applyShrineEnchants(meta, "elytra");
+        meta.setEnchantmentGlintOverride(true);
         item.setItemMeta(meta);
         return item;
     }

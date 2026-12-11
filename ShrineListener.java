@@ -40,7 +40,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 /** Four shrines, each holding one piece of the Soulkeeper's armour. */
 public class ShrineListener implements Listener {
 
-    public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots", "mace");
+    public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots", "mace", "elytra");
 
     private final UnderworldPlugin plugin;
     private final Map<UUID, Runnable> pendingFusions = new HashMap<>();
@@ -54,6 +54,24 @@ public class ShrineListener implements Listener {
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::particleTick, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::displayTick, 20L, 2L);
+    }
+
+    /** The four pieces covered by the one-piece-per-player rule. The mace and elytra are separate prizes. */
+    public static boolean isArmor(String piece) {
+        return piece.equals("helmet") || piece.equals("chestplate") || piece.equals("leggings") || piece.equals("boots");
+    }
+
+    /** The item a shrine gives. */
+    public ItemStack prize(String piece) {
+        if (piece.equals("mace")) return plugin.items().mace();
+        if (piece.equals("elytra")) return plugin.items().elytra();
+        return armor(piece);
+    }
+
+    private static String prizeName(String piece, boolean capital) {
+        String the = capital ? "The " : "the ";
+        if (piece.equals("mace")) return the + "Soul Bound Mace";
+        return the + "Soulkeeper's " + label(piece);
     }
 
     /** Which piece's shrine is this block, or null. */
@@ -116,7 +134,7 @@ public class ShrineListener implements Listener {
 
         if (isEmptyFor(piece, p)) {
             List<String> takers = claimedBy(piece);
-            String what = piece.equals("mace") ? "The Soul Bound Mace" : "The Soulkeeper's " + label(piece);
+            String what = prizeName(piece, true);
             if (takers.contains(p.getUniqueId().toString())) {
                 p.sendMessage(UnderworldPlugin.msg(what + " has already been claimed by you.", NamedTextColor.RED));
             } else {
@@ -132,9 +150,9 @@ public class ShrineListener implements Listener {
         }
 
         // one armour piece per player: whoever holds one piece cannot take another
-        if (!piece.equals("mace") && plugin.getConfig().getBoolean("shrines.one-armor-piece-per-player", true)) {
+        if (isArmor(piece) && plugin.getConfig().getBoolean("shrines.one-armor-piece-per-player", true)) {
             for (String other : PIECES) {
-                if (other.equals("mace") || other.equals(piece)) continue;
+                if (!isArmor(other) || other.equals(piece)) continue;
                 if (claimedBy(other).contains(p.getUniqueId().toString())) {
                     p.sendMessage(UnderworldPlugin.msg("You already claimed the Soulkeeper's " + label(other) + ". One soul may hold only one piece of the armour.", NamedTextColor.RED));
                     p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.8f, 0.5f);
@@ -150,7 +168,7 @@ public class ShrineListener implements Listener {
 
         ItemStack reward;
         try {
-            reward = piece.equals("mace") ? plugin.items().mace() : armor(piece);
+            reward = prize(piece);
         } catch (Throwable ex) {
             report("could not create the " + piece + ": " + ex);
             return;
@@ -189,7 +207,7 @@ public class ShrineListener implements Listener {
 
     /** Takes the player's own piece for that slot (worn first, then carried). Null if they have none. */
     private ItemStack takeOwnPiece(Player p, String piece) {
-        if (piece.equals("mace")) return null;
+        if (!isArmor(piece)) return null;
         PlayerInventory inv = p.getInventory();
         ItemStack onBody = worn(inv, piece);
         if (onBody != null && !onBody.getType().isAir()) {
@@ -244,7 +262,7 @@ public class ShrineListener implements Listener {
         if (idle != null) idle.remove();
         ItemStack old = takeOwnPiece(p, piece);
         Location centre = shrine.getLocation().add(0.5, 1.0, 0.5);
-        String prize = piece.equals("mace") ? "the Soul Bound Mace" : "the Soulkeeper's " + label(piece);
+        String prize = prizeName(piece, false);
 
         ItemDisplay newDisplay = display(centre.clone().add(1.4, 1.6, 0), reward);
         ItemDisplay oldDisplay = old == null ? null : display(centre.clone().add(-1.4, 1.6, 0), old);
@@ -257,7 +275,7 @@ public class ShrineListener implements Listener {
 
             PlayerInventory inv = p.getInventory();
             ItemStack onBody = worn(inv, piece);
-            if (!piece.equals("mace") && (onBody == null || onBody.getType().isAir())) {
+            if (isArmor(piece) && (onBody == null || onBody.getType().isAir())) {
                 setWorn(inv, piece, reward);
             } else {
                 for (ItemStack left : inv.addItem(reward).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
@@ -347,7 +365,7 @@ public class ShrineListener implements Listener {
             Location at = new Location(loc.getWorld(), loc.getBlockX() + 0.5, loc.getBlockY() + 1.7, loc.getBlockZ() + 0.5);
             if (shown == null || !shown.isValid() || shown.getLocation().distanceSquared(at) > 0.01) {
                 if (shown != null) shown.remove();
-                ItemDisplay made = display(at, piece.equals("mace") ? plugin.items().mace() : armor(piece));
+                ItemDisplay made = display(at, prize(piece));
                 if (made != null) idleDisplays.put(piece, made); else idleDisplays.remove(piece);
             } else {
                 shown.setRotation(spin, 0f);
@@ -389,10 +407,7 @@ public class ShrineListener implements Listener {
         meta.displayName(Component.text("Soulkeeper's " + label(piece), NamedTextColor.AQUA)
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, true));
-        meta.addEnchant(Enchantment.PROTECTION, 5, true);
-        meta.addEnchant(Enchantment.FIRE_PROTECTION, 4, true);
-        meta.addEnchant(Enchantment.PROJECTILE_PROTECTION, 4, true);
-        meta.setUnbreakable(true);
+        plugin.applyShrineEnchants(meta, "armor");
 
         if (meta instanceof ArmorMeta armorMeta) applyTrim(armorMeta, piece);
         item.setItemMeta(meta);
