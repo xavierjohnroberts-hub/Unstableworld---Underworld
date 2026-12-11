@@ -95,6 +95,46 @@ public class Items {
         return item;
     }
 
+    /** A netherite spear with beyond-vanilla enchantments. Falls back to a trident if this server has no spears. */
+    public ItemStack spear() {
+        Material material = Material.matchMaterial("NETHERITE_SPEAR");
+        if (material == null) material = Material.TRIDENT;
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("Soulkeeper's Spear", NamedTextColor.AQUA)
+                .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, true));
+        meta.lore(List.of(plain("It remembers every soul it has passed through.", NamedTextColor.DARK_AQUA)));
+        plugin.applyShrineEnchants(meta, "spear");
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Hold it on your cursor and click a stackable item in your inventory: that stack can then hold 99. */
+    public ItemStack stacker() {
+        ItemStack item = new ItemStack(Material.HEART_OF_THE_SEA);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("Soul Stacker", NamedTextColor.AQUA)
+                .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, true));
+        meta.lore(List.of(
+                plain("Pick this up in your inventory, then click", NamedTextColor.GRAY),
+                plain("a stackable item to let it stack to " + STACKER_SIZE + ".", NamedTextColor.GRAY),
+                plain("Does nothing to items that cannot stack.", NamedTextColor.DARK_GRAY)));
+        meta.setEnchantmentGlintOverride(true);
+        meta.setMaxStackSize(1);
+        plugin.texture(meta, "soul_stacker");
+        meta.getPersistentDataContainer().set(plugin.keyStacker, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Minecraft does not allow any stack above 99. */
+    public static final int STACKER_SIZE = 99;
+
+    public boolean isStacker(ItemStack item) {
+        return item != null && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(plugin.keyStacker, PersistentDataType.BYTE);
+    }
+
     public boolean isMace(ItemStack item) {
         return item != null && item.getType() == Material.MACE && item.hasItemMeta()
                 && item.getItemMeta().getPersistentDataContainer().has(plugin.keyMace, PersistentDataType.BYTE);

@@ -41,7 +41,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 /** Four shrines, each holding one piece of the Soulkeeper's armour. */
 public class ShrineListener implements Listener {
 
-    public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots", "mace", "elytra");
+    public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots", "mace", "elytra", "spear", "stacker");
 
     private final UnderworldPlugin plugin;
     private final Map<UUID, Runnable> pendingFusions = new HashMap<>();
@@ -66,12 +66,15 @@ public class ShrineListener implements Listener {
     public ItemStack prize(String piece) {
         if (piece.equals("mace")) return plugin.items().mace();
         if (piece.equals("elytra")) return plugin.items().elytra();
+        if (piece.equals("spear")) return plugin.items().spear();
+        if (piece.equals("stacker")) return plugin.items().stacker();
         return armor(piece);
     }
 
     private static String prizeName(String piece, boolean capital) {
         String the = capital ? "The " : "the ";
         if (piece.equals("mace")) return the + "Soul Bound Mace";
+        if (piece.equals("stacker")) return the + "Soul Stacker";
         return the + "Soulkeeper's " + label(piece);
     }
 

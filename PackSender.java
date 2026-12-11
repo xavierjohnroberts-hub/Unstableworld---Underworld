@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,13 +20,19 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
- * Sends resource packs to players when they join: the UnderworldSMP pack (resource-pack.url) plus any
- * others listed under resource-pack.extra-urls. Packs are ADDED, so a pack set in server.properties stays too.
+ * Sends resource packs to players: the UnderworldSMP pack (resource-pack.url) plus any listed under
+ * resource-pack.extra-urls. Packs are ADDED, so a pack set in server.properties stays too.
+ *
+ * The packs are sent WITHOUT a checksum on purpose. A checksum makes the player's game reject the pack
+ * whenever the host is still serving an older copy than the one the server looked at, which left every
+ * custom item as a purple-and-black square. Instead the server re-checks each link every few minutes and
+ * sends the pack again to everyone online when its contents change.
  */
 public class PackSender implements Listener {
 
     private final UnderworldPlugin plugin;
-    private final Map<String, byte[]> hashes = new ConcurrentHashMap<>(); // url -> SHA-1, so players re-download when a pack changes
+    private final Map<String, String> fingerprints = new ConcurrentHashMap<>(); // url -> SHA-1 hex of what the link last served
+    private boolean timerStarted = false;
 
     public PackSender(UnderworldPlugin plugin) {
         this.plugin = plugin;
@@ -46,31 +53,51 @@ public class PackSender implements Listener {
         return all;
     }
 
-    /** False when the UnderworldSMP pack link is set but could not be downloaded: items then keep their vanilla look. */
+    /** False when the UnderworldSMP pack link is set but has never been reachable: new items then keep their vanilla look. */
     public boolean usable() {
-        return mainUrl().isEmpty() || hashes.containsKey(mainUrl());
+        return mainUrl().isEmpty() || fingerprints.containsKey(mainUrl());
     }
 
-    /** Downloads each pack once in the background to work out its fingerprint. */
+    /** Checks every link now, and keeps checking every five minutes. */
     public void refreshHash() {
-        hashes.clear();
+        check(true);
+        if (!timerStarted) {
+            timerStarted = true;
+            Bukkit.getScheduler().runTaskTimer(plugin, () -> check(false), 20L * 300, 20L * 300);
+        }
+    }
+
+    private void check(boolean announce) {
         List<String> all = urls();
+        fingerprints.keySet().retainAll(all);
         if (all.isEmpty()) return;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
+            boolean changed = false;
             for (String url : all) {
                 try {
                     HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).build(),
                             HttpResponse.BodyHandlers.ofByteArray());
                     if (response.statusCode() != 200) {
-                        plugin.getLogger().warning("Resource pack link answered " + response.statusCode() + ", so it will not be sent: " + url);
+                        if (announce) plugin.getLogger().warning("Resource pack link answered " + response.statusCode() + ": " + url);
                         continue;
                     }
-                    hashes.put(url, MessageDigest.getInstance("SHA-1").digest(response.body()));
-                    plugin.getLogger().info("Resource pack found (" + response.body().length + " bytes): " + url);
+                    String print = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(response.body()));
+                    String before = fingerprints.put(url, print);
+                    if (before == null) {
+                        plugin.getLogger().info("Resource pack found (" + response.body().length + " bytes): " + url);
+                    } else if (!before.equals(print)) {
+                        plugin.getLogger().info("Resource pack changed (" + response.body().length + " bytes), sending it to everyone again: " + url);
+                        changed = true;
+                    }
                 } catch (Exception ex) {
-                    plugin.getLogger().warning("Could not reach resource pack link " + url + " (" + ex + ")");
+                    if (announce) plugin.getLogger().warning("Could not reach resource pack link " + url + " (" + ex + ")");
                 }
+            }
+            if (changed) {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    for (Player online : Bukkit.getOnlinePlayers()) send(online);
+                });
             }
         });
     }
@@ -78,11 +105,11 @@ public class PackSender implements Listener {
     public int send(Player p) {
         int sent = 0;
         for (String url : urls()) {
-            byte[] hash = hashes.get(url);
-            if (hash == null) continue; // unreachable link: skip it rather than show the player an error
             try {
-                UUID id = UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8));
-                p.addResourcePack(id, url, hash, null, false);
+                // the id changes when the pack's contents change, so the player's game treats it as a new pack
+                String print = fingerprints.getOrDefault(url, "");
+                UUID id = UUID.nameUUIDFromBytes((url + "#" + print).getBytes(StandardCharsets.UTF_8));
+                p.addResourcePack(id, url, null, null, false);
                 sent++;
             } catch (Throwable ex) {
                 plugin.getLogger().warning("Could not send a resource pack to " + p.getName() + ": " + ex);

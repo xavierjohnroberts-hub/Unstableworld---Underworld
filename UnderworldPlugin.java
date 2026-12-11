@@ -29,6 +29,7 @@ public final class UnderworldPlugin extends JavaPlugin {
     public NamespacedKey keyGuardianOwner;
     public NamespacedKey keyRetrimmed;
     public NamespacedKey keyMace;
+    public NamespacedKey keyStacker;
 
     private World underworld;
     private Items items;
@@ -55,6 +56,7 @@ public final class UnderworldPlugin extends JavaPlugin {
         keyGuardianOwner = new NamespacedKey(this, "guardian_owner");
         keyRetrimmed = new NamespacedKey(this, "forge_trim");
         keyMace = new NamespacedKey(this, "soul_bound_mace");
+        keyStacker = new NamespacedKey(this, "soul_stacker");
 
         items = new Items(this);
         ensureEnchantDefaults();
@@ -189,6 +191,14 @@ public final class UnderworldPlugin extends JavaPlugin {
             getConfig().set("shrines.mace-enchants.fire_aspect", 3);
             getConfig().set("shrines.mace-unbreakable", true);
             getConfig().set("shrines.enchants-written", true);
+            changed = true;
+        }
+        if (getConfig().get("shrines.spear-enchants", null) == null && !getConfig().getBoolean("shrines.spear-enchants-written", false)) {
+            getConfig().set("shrines.spear-enchants.sharpness", 7);
+            getConfig().set("shrines.spear-enchants.lunge", 4);
+            getConfig().set("shrines.spear-enchants.looting", 4);
+            getConfig().set("shrines.spear-unbreakable", true);
+            getConfig().set("shrines.spear-enchants-written", true);
             changed = true;
         }
         if (changed) saveConfig();
