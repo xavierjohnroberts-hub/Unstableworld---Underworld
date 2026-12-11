@@ -78,6 +78,28 @@ public class ShrineListener implements Listener {
         return p != null && claimed.contains(p.getUniqueId().toString());
     }
 
+    /** One line per shrine for /underworld places. */
+    public List<String> describe() {
+        List<String> lines = new ArrayList<>();
+        for (String piece : PIECES) {
+            Location loc = plugin.loadLoc("locations.shrines." + piece);
+            if (loc == null) {
+                lines.add(piece + " shrine: NOT SET - look at a block and run /underworld setshrine " + piece);
+                continue;
+            }
+            List<String> takers = claimedBy(piece);
+            String state = "unclaimed";
+            if (!takers.isEmpty()) {
+                String name = null;
+                try { name = Bukkit.getOfflinePlayer(UUID.fromString(takers.get(0))).getName(); } catch (IllegalArgumentException ignored) { }
+                state = "claimed by " + (name == null ? "a player" : name) + " - /underworld resetshrine " + piece + " refills it";
+            }
+            lines.add(piece + " shrine: " + loc.getBlock().getType() + " at " + loc.getBlockX() + ", " + loc.getBlockY() + ", " + loc.getBlockZ()
+                    + " in " + loc.getWorld().getName() + " (" + state + ")");
+        }
+        return lines;
+    }
+
     public void reset(String piece) {
         plugin.getConfig().set("shrines-claimed." + piece, null);
         plugin.saveConfig();
@@ -227,6 +249,19 @@ public class ShrineListener implements Listener {
             public void run() {
                 if (!pendingFusions.containsKey(id)) { cancel(); return; }
                 if (t >= length) { cancel(); finish.run(); return; }
+                try {
+                    step();
+                } catch (Throwable ex) {
+                    // never leave a claim stuck half-way: hand over the prize and report the problem
+                    plugin.getLogger().warning("Shrine animation failed, finishing early: " + ex);
+                    cancel();
+                    finish.run();
+                    return;
+                }
+                t++;
+            }
+
+            private void step() {
                 double progress = t / (double) length;
                 double radius = 1.4 * (1 - progress);
                 double angle = t * 0.32;
@@ -246,7 +281,6 @@ public class ShrineListener implements Listener {
                     centre.getWorld().playSound(centre, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.9f, 0.5f + (float) progress * 1.3f);
                     centre.getWorld().spawnParticle(Particle.SOUL, centre.clone().add(0, 1.6, 0), 8, 0.6, 0.4, 0.6, 0.02);
                 }
-                t++;
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }

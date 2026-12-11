@@ -30,6 +30,7 @@ public class UnderworldGenerator extends ChunkGenerator {
 
     private volatile Noise noise;
     private BlockData spruceLeaves;
+    private BlockData returnPortal;
 
     /** Noise generators are built once per world seed and shared by terrain and biomes. */
     private static final class Noise {
@@ -292,6 +293,34 @@ public class UnderworldGenerator extends ChunkGenerator {
                 }
             }
         }
+
+        maybeReturnPortal(n, info.getSeed(), chunkX, chunkZ, data);
+    }
+
+    /** Roughly one chunk in 260 holds a lit crying obsidian portal: the way home. */
+    private void maybeReturnPortal(Noise n, long seed, int chunkX, int chunkZ, ChunkData data) {
+        long hash = seed ^ (chunkX * 341873128712L) ^ (chunkZ * 132897987541L);
+        hash ^= (hash >>> 15);
+        hash *= 0x5DEECE66DL;
+        hash ^= (hash >>> 19);
+        if (Math.floorMod(hash, 260L) != 0) return;
+
+        int z = 8;
+        int base = 0;
+        for (int x = 6; x <= 9; x++) {
+            int wx = chunkX * 16 + x, wz = chunkZ * 16 + z;
+            if (inMaze(wx, wz) || inChasm(wx, wz) || n.zone(wx, wz) == Zone.VOID) return;
+            int h = n.floorHeight(wx, wz);
+            if (h <= LAVA_LEVEL + 2) return;
+            base = Math.max(base, h + 1);
+        }
+        if (base + 6 > 108) return;
+
+        if (returnPortal == null) returnPortal = Bukkit.createBlockData(Material.NETHER_PORTAL, "[axis=x]");
+        data.setRegion(5, base - 8, z - 1, 11, base, z + 2, Material.BLACKSTONE);        // footing
+        data.setRegion(5, base, z - 1, 11, base + 6, z + 2, Material.AIR);               // clear space
+        data.setRegion(6, base, z, 10, base + 5, z + 1, Material.CRYING_OBSIDIAN);       // 4 x 5 frame
+        data.setRegion(7, base + 1, z, 9, base + 4, z + 1, returnPortal);                // 2 x 3 portal
     }
 
     /** A small huge-fungus: a stem with a wart cap and a shroomlight. Only called away from chunk edges. */

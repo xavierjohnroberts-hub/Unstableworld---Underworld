@@ -76,7 +76,9 @@ public final class UnderworldPlugin extends JavaPlugin {
 
         keepers = new KeeperManager(this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
-        getServer().getPluginManager().registerEvents(new EntryListener(this), this);
+        EntryListener entry = new EntryListener(this);
+        getServer().getPluginManager().registerEvents(entry, this);
+        getServer().getPluginManager().registerEvents(new PortalListener(this, entry), this);
         getServer().getPluginManager().registerEvents(new ForgeListener(this), this);
         getServer().getPluginManager().registerEvents(keepers, this);
         keepers.start();

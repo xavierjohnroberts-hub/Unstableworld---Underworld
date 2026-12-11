@@ -14,6 +14,13 @@ blocked-commands:
   - tpyes
   - spawn
 
+# Crying obsidian portals. Outside the Underworld: build a crying obsidian frame, light it with
+# flint and steel, step in. It is one way. To come back, find a crying obsidian portal in the Underworld.
+portals:
+  enabled: true
+  # false: players cannot light their own way out down there, they must find one (admins always can)
+  allow-lighting-in-underworld: false
+
 totem:
   # Seconds you must stand still (sneak + right-click with the totem in your MAIN hand) to escape
   escape-seconds: 5

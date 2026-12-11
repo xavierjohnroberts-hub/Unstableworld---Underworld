@@ -31,7 +31,7 @@ public class UnderworldCommand implements TabExecutor {
             tell(sender, "/underworld testkeeper - check why Soul Keepers are not spawning and try to spawn one", NamedTextColor.GRAY);
             tell(sender, "/underworld spawnkeeper [amount] - spawn Soul Keepers where you stand", NamedTextColor.GRAY);
             tell(sender, "/underworld trim - put the Soulkeeper trim on the armour you hold and wear (free)", NamedTextColor.GRAY);
-            tell(sender, "/underworld places - coordinates of the Labyrinth and the Great Chasm", NamedTextColor.GRAY);
+            tell(sender, "/underworld places - where the Forge, prison, shrines, Labyrinth and Chasm are", NamedTextColor.GRAY);
             tell(sender, "/underworld limit - list how many of each item the Forge will make", NamedTextColor.GRAY);
             tell(sender, "/underworld limit <item> <amount> - set it (0 = unlimited)", NamedTextColor.GRAY);
             tell(sender, "/underworld resetlimits - let limited items be forged again", NamedTextColor.GRAY);
@@ -171,6 +171,11 @@ public class UnderworldCommand implements TabExecutor {
                 tell(sender, done > 0 ? "Trimmed " + done + " armour piece(s)." : "No armour found. Wear it or hold it, then run the command again.", done > 0 ? NamedTextColor.AQUA : NamedTextColor.RED);
             }
             case "places" -> {
+                org.bukkit.Location forgeLoc = plugin.loadLoc("locations.forge");
+                org.bukkit.Location prisonLoc = plugin.loadLoc("locations.prison");
+                tell(sender, "Forge: " + (forgeLoc == null ? "NOT SET - /underworld setforge" : forgeLoc.getBlock().getType() + " at " + forgeLoc.getBlockX() + ", " + forgeLoc.getBlockY() + ", " + forgeLoc.getBlockZ() + " in " + forgeLoc.getWorld().getName()), forgeLoc == null ? NamedTextColor.RED : NamedTextColor.AQUA);
+                tell(sender, "Prison: " + (prisonLoc == null ? "NOT SET - /underworld setprison" : prisonLoc.getBlockX() + ", " + prisonLoc.getBlockY() + ", " + prisonLoc.getBlockZ() + " in " + prisonLoc.getWorld().getName()), prisonLoc == null ? NamedTextColor.RED : NamedTextColor.AQUA);
+                for (String line : plugin.shrines().describe()) tell(sender, line, line.contains("NOT SET") ? NamedTextColor.RED : NamedTextColor.AQUA);
                 int mazeEnd = UnderworldGenerator.MAZE_MIN_X + UnderworldGenerator.MAZE_SIZE;
                 tell(sender, "Labyrinth: x " + UnderworldGenerator.MAZE_MIN_X + " to " + mazeEnd + ", z " + UnderworldGenerator.MAZE_MIN_Z + " to " + (UnderworldGenerator.MAZE_MIN_Z + UnderworldGenerator.MAZE_SIZE) + " (enter from the south or east side).", NamedTextColor.AQUA);
                 tell(sender, "Great Chasm: runs east-west near z " + UnderworldGenerator.CHASM_Z + ", from x " + UnderworldGenerator.CHASM_MIN_X + " to " + UnderworldGenerator.CHASM_MAX_X + ".", NamedTextColor.AQUA);
