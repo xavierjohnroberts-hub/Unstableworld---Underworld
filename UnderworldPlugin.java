@@ -94,6 +94,11 @@ public final class UnderworldPlugin extends JavaPlugin {
         }
     }
 
+    @Override
+    public void onDisable() {
+        if (shrines != null) shrines.removeDisplays();
+    }
+
     public World underworld() { return underworld; }
     public Items items() { return items; }
     public KeeperManager keepers() { return keepers; }

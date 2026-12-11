@@ -18,6 +18,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -43,6 +44,8 @@ public class ShrineListener implements Listener {
 
     private final UnderworldPlugin plugin;
     private final Map<UUID, Runnable> pendingFusions = new HashMap<>();
+    private final Map<String, ItemDisplay> idleDisplays = new HashMap<>();
+    private float spin = 0f;
 
     public ShrineListener(UnderworldPlugin plugin) {
         this.plugin = plugin;
@@ -50,6 +53,7 @@ public class ShrineListener implements Listener {
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::particleTick, 40L, 40L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::displayTick, 20L, 2L);
     }
 
     /** Which piece's shrine is this block, or null. */
@@ -174,12 +178,15 @@ public class ShrineListener implements Listener {
             d.setItemStack(item);
             d.setPersistent(false);
             d.setGlowing(true);
+            d.setBrightness(new Display.Brightness(15, 15)); // fully lit, or it is invisible in the dark Underworld
         });
     }
 
     /** The player's own piece and the Soulkeeper's piece spiral together above the shrine and fuse. */
     private void fuse(Player p, String piece, Block shrine, ItemStack reward) {
         UUID id = p.getUniqueId();
+        ItemDisplay idle = idleDisplays.remove(piece);
+        if (idle != null) idle.remove();
         ItemStack old = takeOwnPiece(p, piece);
         Location centre = shrine.getLocation().add(0.5, 1.0, 0.5);
         String prize = piece.equals("mace") ? "the Soul Bound Mace" : "the Soulkeeper's " + label(piece);
@@ -249,6 +256,32 @@ public class ShrineListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Runnable finish = pendingFusions.get(e.getPlayer().getUniqueId());
         if (finish != null) finish.run();
+    }
+
+    /** Every unclaimed shrine shows its prize floating and slowly turning above it. */
+    private void displayTick() {
+        spin = (spin + 6f) % 360f;
+        for (String piece : PIECES) {
+            Location loc = plugin.loadLoc("locations.shrines." + piece);
+            ItemDisplay shown = idleDisplays.get(piece);
+            boolean want = loc != null && loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4) && !isEmptyFor(piece, null);
+            if (!want) {
+                if (shown != null) { shown.remove(); idleDisplays.remove(piece); }
+                continue;
+            }
+            Location at = new Location(loc.getWorld(), loc.getBlockX() + 0.5, loc.getBlockY() + 1.7, loc.getBlockZ() + 0.5);
+            if (shown == null || !shown.isValid() || shown.getLocation().distanceSquared(at) > 0.01) {
+                if (shown != null) shown.remove();
+                idleDisplays.put(piece, display(at, piece.equals("mace") ? plugin.items().mace() : armor(piece)));
+            } else {
+                shown.setRotation(spin, 0f);
+            }
+        }
+    }
+
+    public void removeDisplays() {
+        for (ItemDisplay d : idleDisplays.values()) d.remove();
+        idleDisplays.clear();
     }
 
     private void particleTick() {
