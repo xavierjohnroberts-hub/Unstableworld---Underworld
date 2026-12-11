@@ -26,6 +26,8 @@ forge:
   # Hold a normal Totem of Undying and right-click the Forge
   totem-cost: 8
   one-totem-per-player: true
+  # Hold ANY armour piece and right-click the Forge: it gets the Soulkeeper trim, permanently
+  retrim-cost: 4
   # Hold the base item and right-click the Forge. Enchant names are vanilla ids.
   upgrades:
     blade:
@@ -76,3 +78,17 @@ quest:
   # Soulbrand uses the texture from the UnderworldPack resource pack.
   # Set to false if players will not have the pack (it then looks like a netherite sword).
   custom-texture: true
+
+# How many of each item the Forge will EVER make, across the whole server (0 = unlimited).
+# Easiest to change in game: /underworld limit <item> <amount>
+# /underworld resetlimits clears the counts. Items given by command do not count.
+limits:
+  soulbrand: 1
+  soul-totem: 0
+  # armour retrims
+  trim: 0
+  # forge upgrades, by their id under forge.upgrades
+  blade: 0
+  axe: 0
+  pickaxe: 0
+  chestplate: 0

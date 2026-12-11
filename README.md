@@ -7,7 +7,7 @@ Needs JDK 25 and Gradle 9.1 or newer (or just open the folder in IntelliJ IDEA a
 
     gradle build
 
-The plugin jar appears in `build/libs/UnderworldSMP-1.2.0.jar`. Drop it into your server's `plugins` folder and restart.
+The plugin jar appears in `build/libs/UnderworldSMP-1.6.0.jar`. Drop it into your server's `plugins` folder and restart.
 
 ## How it plays
 - **Getting in:** fall into the void under the Nether and you land in the Underworld instead of dying.
@@ -32,3 +32,6 @@ Costs, timers and forge recipes are in `plugins/UnderworldSMP/config.yml`.
 `resourcepack/UnderworldPack.zip` gives Soulbrand its custom texture. Players put it in their `resourcepacks` folder, or host it and set `resource-pack=` in `server.properties`. Without it, set `quest.custom-texture: false` in the config.
 
 New terrain (sculk fields, basalt flats, obsidian shores, bone spires) only appears in chunks generated after updating.
+
+## The Underworld's regions
+Soul wastes, sculk fields, ashen badlands with green crystal spikes, warped and crimson groves, giant snowy forests, void islands, a lava sea with volcano islands, the Great Chasm (bottomless, near z -700) and the Labyrinth (x/z 800 to 1312). `/underworld places` shows the coordinates. To regenerate the world with these, stop the server, delete the `underworld` world folder and start it again.

@@ -27,6 +27,7 @@ public final class UnderworldPlugin extends JavaPlugin {
     public NamespacedKey keyQuestShrines;
     public NamespacedKey keyQuestBlade;
     public NamespacedKey keyGuardianOwner;
+    public NamespacedKey keyRetrimmed;
 
     private World underworld;
     private Items items;
@@ -50,6 +51,7 @@ public final class UnderworldPlugin extends JavaPlugin {
         keyQuestShrines = new NamespacedKey(this, "quest_shrines");
         keyQuestBlade = new NamespacedKey(this, "quest_blade");
         keyGuardianOwner = new NamespacedKey(this, "guardian_owner");
+        keyRetrimmed = new NamespacedKey(this, "forge_trim");
 
         items = new Items(this);
 
@@ -140,6 +142,47 @@ public final class UnderworldPlugin extends JavaPlugin {
                 && block.getX() == forge.getBlockX() && block.getY() == forge.getBlockY() && block.getZ() == forge.getBlockZ();
     }
 
+    // ---- server-wide forging limits -----------------------------------
+
+    /** Every item the Forge can make: soulbrand, soul-totem, trim, plus each upgrade id from the config. */
+    public java.util.List<String> limitIds() {
+        java.util.List<String> ids = new java.util.ArrayList<>(java.util.List.of("soulbrand", "soul-totem", "trim"));
+        org.bukkit.configuration.ConfigurationSection upgrades = getConfig().getConfigurationSection("forge.upgrades");
+        if (upgrades != null) {
+            for (String id : upgrades.getKeys(false)) if (!ids.contains(id)) ids.add(id);
+        }
+        return ids;
+    }
+
+    /** Max that may ever be forged server-wide (0 = unlimited). */
+    public int limitOf(String id) {
+        return Math.max(0, getConfig().getInt("limits." + id, 0));
+    }
+
+    public int forgedCount(String id) {
+        return getConfig().getInt("forged-counts." + id, 0);
+    }
+
+    public void setLimit(String id, int limit) {
+        getConfig().set("limits." + id, Math.max(0, limit));
+        saveConfig();
+    }
+
+    public boolean limitReached(String id) {
+        int limit = limitOf(id);
+        return limit > 0 && forgedCount(id) >= limit;
+    }
+
+    public void countForged(String id) {
+        getConfig().set("forged-counts." + id, getConfig().getInt("forged-counts." + id, 0) + 1);
+        saveConfig();
+    }
+
+    public void resetForgedCounts() {
+        getConfig().set("forged-counts", null);
+        saveConfig();
+    }
+
     // ---- helpers ------------------------------------------------------
 
     /** Highest standable spot in a column between two heights, or null. */
@@ -157,8 +200,10 @@ public final class UnderworldPlugin extends JavaPlugin {
 
     /** A safe standing spot near the middle of the Underworld. */
     public Location safeUnderworldSpot() {
-        for (int i = 0; i < 40; i++) {
-            Location loc = findGround(underworld, i * 5, i * 3, 110, 5);
+        for (int i = 0; i < 120; i++) {
+            Location loc = findGround(underworld, i * 9, i * 5, 110, 5);
+            if (loc != null) return loc;
+            loc = findGround(underworld, -i * 9, i * 5, 110, 5);
             if (loc != null) return loc;
         }
         return new Location(underworld, 0.5, 100, 0.5);

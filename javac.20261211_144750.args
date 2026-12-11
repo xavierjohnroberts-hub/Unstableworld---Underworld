@@ -1,0 +1,12 @@
+-d
+/tmp/out
+src/main/java/dev/underworld/EntryListener.java
+src/main/java/dev/underworld/ForgeListener.java
+src/main/java/dev/underworld/Items.java
+src/main/java/dev/underworld/KeeperManager.java
+src/main/java/dev/underworld/ProtectionListener.java
+src/main/java/dev/underworld/QuestManager.java
+src/main/java/dev/underworld/ShrineListener.java
+src/main/java/dev/underworld/UnderworldCommand.java
+src/main/java/dev/underworld/UnderworldGenerator.java
+src/main/java/dev/underworld/UnderworldPlugin.java

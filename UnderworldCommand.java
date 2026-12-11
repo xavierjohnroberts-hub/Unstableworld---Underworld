@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 
 public class UnderworldCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("give", "setforge", "setprison", "setshrine", "resetshrine", "questreset", "release", "keeper", "tp", "reload");
+    private static final List<String> SUBS = List.of("give", "setforge", "setprison", "setshrine", "resetshrine", "questreset", "trim", "places", "limit", "resetlimits", "release", "keeper", "tp", "reload");
     private final UnderworldPlugin plugin;
 
     public UnderworldCommand(UnderworldPlugin plugin) {
@@ -28,6 +28,11 @@ public class UnderworldCommand implements TabExecutor {
         if (args.length == 0) {
             tell(sender, "/underworld give <totem|fragment|blade> [player] [amount]", NamedTextColor.GRAY);
             tell(sender, "/underworld questreset <player> - restart their Trial of the Forge", NamedTextColor.GRAY);
+            tell(sender, "/underworld trim - put the Soulkeeper trim on the armour you hold and wear (free)", NamedTextColor.GRAY);
+            tell(sender, "/underworld places - coordinates of the Labyrinth and the Great Chasm", NamedTextColor.GRAY);
+            tell(sender, "/underworld limit - list how many of each item the Forge will make", NamedTextColor.GRAY);
+            tell(sender, "/underworld limit <item> <amount> - set it (0 = unlimited)", NamedTextColor.GRAY);
+            tell(sender, "/underworld resetlimits - let limited items be forged again", NamedTextColor.GRAY);
             tell(sender, "/underworld setforge - the block you are looking at becomes the Forge", NamedTextColor.GRAY);
             tell(sender, "/underworld setprison - where captured players are held", NamedTextColor.GRAY);
             tell(sender, "/underworld setshrine <helmet|chestplate|leggings|boots> - the block you are looking at becomes that shrine", NamedTextColor.GRAY);
@@ -95,6 +100,58 @@ public class UnderworldCommand implements TabExecutor {
                 plugin.quest().reset(target);
                 tell(sender, "Reset the Trial of the Forge for " + target.getName() + ".", NamedTextColor.AQUA);
             }
+            case "trim" -> {
+                if (!(sender instanceof Player p)) { tell(sender, "Players only.", NamedTextColor.RED); return true; }
+                int done = 0;
+                org.bukkit.inventory.ItemStack[] worn = p.getInventory().getArmorContents();
+                for (int i = 0; i < worn.length; i++) {
+                    if (worn[i] == null || worn[i].getType().isAir()) continue;
+                    String slot = ShrineListener.pieceOf(worn[i].getType());
+                    if (slot != null && worn[i].getItemMeta() instanceof org.bukkit.inventory.meta.ArmorMeta meta && plugin.shrines().applyTrim(meta, slot)) {
+                        worn[i].setItemMeta(meta);
+                        done++;
+                    }
+                }
+                p.getInventory().setArmorContents(worn);
+                org.bukkit.inventory.ItemStack hand = p.getInventory().getItemInMainHand();
+                String handSlot = hand.getType().isAir() ? null : ShrineListener.pieceOf(hand.getType());
+                if (handSlot != null && hand.getItemMeta() instanceof org.bukkit.inventory.meta.ArmorMeta meta && plugin.shrines().applyTrim(meta, handSlot)) {
+                    hand.setItemMeta(meta);
+                    p.getInventory().setItemInMainHand(hand);
+                    done++;
+                }
+                p.updateInventory();
+                tell(sender, done > 0 ? "Trimmed " + done + " armour piece(s)." : "No armour found. Wear it or hold it, then run the command again.", done > 0 ? NamedTextColor.AQUA : NamedTextColor.RED);
+            }
+            case "places" -> {
+                int mazeEnd = UnderworldGenerator.MAZE_MIN_X + UnderworldGenerator.MAZE_SIZE;
+                tell(sender, "Labyrinth: x " + UnderworldGenerator.MAZE_MIN_X + " to " + mazeEnd + ", z " + UnderworldGenerator.MAZE_MIN_Z + " to " + (UnderworldGenerator.MAZE_MIN_Z + UnderworldGenerator.MAZE_SIZE) + " (enter from the south or east side).", NamedTextColor.AQUA);
+                tell(sender, "Great Chasm: runs east-west near z " + UnderworldGenerator.CHASM_Z + ", from x " + UnderworldGenerator.CHASM_MIN_X + " to " + UnderworldGenerator.CHASM_MAX_X + ".", NamedTextColor.AQUA);
+                tell(sender, "Try: /tp @s 1320 60 1056  (Labyrinth)   /tp @s 0 80 -640  (Chasm)", NamedTextColor.GRAY);
+            }
+            case "limit" -> {
+                List<String> ids = plugin.limitIds();
+                if (args.length < 3) {
+                    tell(sender, "Forge limits (forged so far / limit):", NamedTextColor.AQUA);
+                    for (String id : ids) {
+                        int limit = plugin.limitOf(id);
+                        tell(sender, " " + id + ": " + plugin.forgedCount(id) + " / " + (limit == 0 ? "unlimited" : String.valueOf(limit)), NamedTextColor.GRAY);
+                    }
+                    tell(sender, "Change one with /underworld limit <item> <amount>  (0 = unlimited)", NamedTextColor.GRAY);
+                    return true;
+                }
+                String id = args[1].toLowerCase();
+                if (!ids.contains(id)) { tell(sender, "Unknown item. Choose from: " + String.join(", ", ids), NamedTextColor.RED); return true; }
+                int amount;
+                try { amount = Math.max(0, Integer.parseInt(args[2])); }
+                catch (NumberFormatException ex) { tell(sender, "Amount must be a number (0 = unlimited).", NamedTextColor.RED); return true; }
+                plugin.setLimit(id, amount);
+                tell(sender, "The Forge will now make " + (amount == 0 ? "unlimited" : "at most " + amount) + " of " + id + " (" + plugin.forgedCount(id) + " forged so far).", NamedTextColor.AQUA);
+            }
+            case "resetlimits" -> {
+                plugin.resetForgedCounts();
+                tell(sender, "Forge limits reset. Limited items can be forged again.", NamedTextColor.AQUA);
+            }
             case "release" -> {
                 Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
                 if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
@@ -131,6 +188,8 @@ public class UnderworldCommand implements TabExecutor {
             for (String s : SUBS) if (s.startsWith(args[0].toLowerCase())) out.add(s);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             for (String s : List.of("totem", "fragment", "blade")) if (s.startsWith(args[1].toLowerCase())) out.add(s);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("limit")) {
+            for (String s : plugin.limitIds()) if (s.startsWith(args[1].toLowerCase())) out.add(s);
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("setshrine") || args[0].equalsIgnoreCase("resetshrine"))) {
             for (String s : ShrineListener.PIECES) if (s.startsWith(args[1].toLowerCase())) out.add(s);
         } else if ((args.length == 2 && List.of("release", "keeper", "tp", "questreset").contains(args[0].toLowerCase()))

@@ -24,6 +24,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -75,15 +76,81 @@ public class ForgeListener implements Listener {
                 p.sendMessage(UnderworldPlugin.msg("The Forge has already bound a totem to your soul. It will not make another.", NamedTextColor.RED));
                 return;
             }
+            if (plugin.limitReached("soul-totem")) {
+                p.sendMessage(UnderworldPlugin.msg("The Forge will bind no more Soul Totems. Every one it will ever make already exists.", NamedTextColor.RED));
+                return;
+            }
             if (have < cost) {
                 p.sendMessage(UnderworldPlugin.msg("The Forge demands " + cost + " Soul Fragments (you have " + have + ").", NamedTextColor.RED));
                 return;
             }
             items.takeFragments(p, cost);
+            plugin.countForged("soul-totem");
             p.getInventory().setItemInMainHand(items.soulTotem(p));
             p.getPersistentDataContainer().set(plugin.keyHasForgedTotem, PersistentDataType.BYTE, (byte) 1);
             forgeEffects(p, forge);
             p.sendMessage(UnderworldPlugin.msg("The Forge binds a Soul Totem to you. Do not lose it.", NamedTextColor.AQUA));
+            return;
+        }
+
+        // Holding a Soul Fragment -> trim every armour piece you are WEARING
+        if (items.isFragment(held)) {
+            int cost = plugin.getConfig().getInt("forge.retrim-cost", 4);
+            ItemStack[] worn = p.getInventory().getArmorContents();
+            int done = 0;
+            boolean hadUntrimmed = false;
+            for (int i = 0; i < worn.length; i++) {
+                ItemStack piece = worn[i];
+                if (piece == null || piece.getType().isAir()) continue;
+                String slot = ShrineListener.pieceOf(piece.getType());
+                if (slot == null || !(piece.getItemMeta() instanceof ArmorMeta wornMeta)) continue;
+                if (wornMeta.getPersistentDataContainer().has(plugin.keyRetrimmed, PersistentDataType.BYTE)) continue;
+                hadUntrimmed = true;
+                if (plugin.limitReached("trim") || items.countFragments(p) < cost) break;
+                if (!plugin.shrines().applyTrim(wornMeta, slot)) continue;
+                items.takeFragments(p, cost);
+                plugin.countForged("trim");
+                piece.setItemMeta(wornMeta);
+                worn[i] = piece;
+                done++;
+            }
+            if (done > 0) {
+                p.getInventory().setArmorContents(worn);
+                p.updateInventory();
+                forgeEffects(p, forge);
+                p.sendMessage(UnderworldPlugin.msg("The Forge brands " + done + " piece(s) of the armour you wear with the Soulkeeper's mark.", NamedTextColor.AQUA));
+            } else if (hadUntrimmed) {
+                p.sendMessage(UnderworldPlugin.msg("The Forge demands " + cost + " Soul Fragments per armour piece (you have " + items.countFragments(p) + ").", NamedTextColor.RED));
+            } else {
+                p.sendMessage(UnderworldPlugin.msg("Wear the armour you want marked, then offer a Soul Fragment again.", NamedTextColor.GRAY));
+            }
+            return;
+        }
+
+        // Any armour piece -> permanent Soulkeeper trim
+        String armorPiece = held.getType().isAir() ? null : ShrineListener.pieceOf(held.getType());
+        if (armorPiece != null && held.getItemMeta() instanceof ArmorMeta armorMeta
+                && !armorMeta.getPersistentDataContainer().has(plugin.keyRetrimmed, PersistentDataType.BYTE)) {
+            if (plugin.limitReached("trim")) {
+                p.sendMessage(UnderworldPlugin.msg("The Forge will mark no more armour.", NamedTextColor.RED));
+                return;
+            }
+            int cost = plugin.getConfig().getInt("forge.retrim-cost", 4);
+            if (have < cost) {
+                p.sendMessage(UnderworldPlugin.msg("The Forge demands " + cost + " Soul Fragments to mark this armour (you have " + have + ").", NamedTextColor.RED));
+                return;
+            }
+            if (!plugin.shrines().applyTrim(armorMeta, armorPiece)) {
+                p.sendMessage(UnderworldPlugin.msg("The Forge could not mark this armour.", NamedTextColor.RED));
+                return;
+            }
+            items.takeFragments(p, cost);
+            plugin.countForged("trim");
+            held.setItemMeta(armorMeta);
+            p.getInventory().setItemInMainHand(held);
+            Bukkit.getScheduler().runTask(plugin, p::updateInventory);
+            forgeEffects(p, forge);
+            p.sendMessage(UnderworldPlugin.msg("The Forge brands your " + armorPiece + " with the Soulkeeper's mark. It can never be changed.", NamedTextColor.AQUA));
             return;
         }
 
@@ -101,12 +168,17 @@ public class ForgeListener implements Listener {
                     p.sendMessage(UnderworldPlugin.msg("This has already been through the Forge.", NamedTextColor.RED));
                     return;
                 }
+                if (plugin.limitReached(id)) {
+                    p.sendMessage(UnderworldPlugin.msg("The Forge will never make another " + up.getString("name", id) + ".", NamedTextColor.RED));
+                    return;
+                }
                 int cost = up.getInt("cost", 16);
                 if (have < cost) {
                     p.sendMessage(UnderworldPlugin.msg("The Forge demands " + cost + " Soul Fragments (you have " + have + ").", NamedTextColor.RED));
                     return;
                 }
                 items.takeFragments(p, cost);
+                plugin.countForged(id);
 
                 String name = up.getString("name", "Soulforged");
                 meta.displayName(Component.text(name, NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false));
@@ -135,6 +207,7 @@ public class ForgeListener implements Listener {
         // Nothing forgeable in hand: explain
         p.sendMessage(UnderworldPlugin.msg("The Forge waits. You carry " + have + " Soul Fragments.", NamedTextColor.DARK_AQUA));
         p.sendMessage(UnderworldPlugin.msg(" Totem of Undying -> Soul Totem: " + plugin.getConfig().getInt("forge.totem-cost", 8) + " fragments", NamedTextColor.GRAY));
+        p.sendMessage(UnderworldPlugin.msg(" Armour -> permanent Soulkeeper trim: " + plugin.getConfig().getInt("forge.retrim-cost", 4) + " fragments per piece. Wear it and click the Forge holding a Soul Fragment.", NamedTextColor.GRAY));
         if (upgrades != null) {
             for (String id : upgrades.getKeys(false)) {
                 ConfigurationSection up = upgrades.getConfigurationSection(id);

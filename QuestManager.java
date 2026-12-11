@@ -107,6 +107,10 @@ public class QuestManager implements Listener {
 
         // final step: trade a netherite sword for the blade
         if (stage == 4 && held.getType() == Material.NETHERITE_SWORD && !isBlade(held)) {
+            if (plugin.limitReached("soulbrand")) {
+                say(p, "You are too late. Soulbrand has already been forged, and I will not make another.");
+                return true;
+            }
             int cost = bladeCost();
             int have = plugin.items().countFragments(p);
             if (have < cost) {
@@ -114,6 +118,7 @@ public class QuestManager implements Listener {
                 return true;
             }
             plugin.items().takeFragments(p, cost);
+            plugin.countForged("soulbrand");
             p.getInventory().setItemInMainHand(blade());
             setStage(p, 5);
             Location centre = forge.getLocation().add(0.5, 1.2, 0.5);
@@ -127,6 +132,11 @@ public class QuestManager implements Listener {
         }
 
         if (!held.getType().isAir()) return false; // let the normal forge recipes handle held items
+
+        if (stage < 5 && plugin.limitReached("soulbrand")) {
+            say(p, "Soulbrand has already been forged. There is no trial left to give.");
+            return true;
+        }
 
         switch (stage) {
             case 0 -> {

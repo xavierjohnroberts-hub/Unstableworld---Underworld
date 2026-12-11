@@ -48,8 +48,17 @@ public class EntryListener implements Listener {
             for (int i = 0; i < 16 && target == null; i++) {
                 int tx = (chunk.getX() << 4) + ((x + i * 5) & 15);
                 int tz = (chunk.getZ() << 4) + ((z + i * 3) & 15);
-                if (uw.getBlockAt(tx, 105, tz).getType().isAir() && uw.getBlockAt(tx, 106, tz).getType().isAir()) {
+                if (uw.getBlockAt(tx, 105, tz).getType().isAir() && uw.getBlockAt(tx, 106, tz).getType().isAir()
+                        && UnderworldPlugin.findGround(uw, tx, tz, 104, 5) != null) {
                     target = new Location(uw, tx + 0.5, 105, tz + 0.5);
+                }
+            }
+            // nothing solid below (void, chasm or lava sea): look further out for land
+            for (int ring = 1; ring <= 12 && target == null; ring++) {
+                int[][] offsets = {{ring * 24, 0}, {-ring * 24, 0}, {0, ring * 24}, {0, -ring * 24}};
+                for (int[] o : offsets) {
+                    Location ground = UnderworldPlugin.findGround(uw, x + o[0], z + o[1], 104, 5);
+                    if (ground != null) { target = ground; break; }
                 }
             }
             if (target == null) target = plugin.safeUnderworldSpot();

@@ -27,6 +27,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
+import org.bukkit.persistence.PersistentDataType;
 
 /** Four shrines, each holding one piece of the Soulkeeper's armour. */
 public class ShrineListener implements Listener {
@@ -118,15 +119,12 @@ public class ShrineListener implements Listener {
     }
 
     public ItemStack armor(String piece) {
-        Material material;
-        String pattern;
-        String trimMaterial;
-        switch (piece) {
-            case "helmet" -> { material = Material.NETHERITE_HELMET; pattern = "dune"; trimMaterial = "emerald"; }
-            case "chestplate" -> { material = Material.NETHERITE_CHESTPLATE; pattern = "tide"; trimMaterial = "emerald"; }
-            case "leggings" -> { material = Material.NETHERITE_LEGGINGS; pattern = "tide"; trimMaterial = "netherite"; }
-            default -> { material = Material.NETHERITE_BOOTS; pattern = "dune"; trimMaterial = "netherite"; }
-        }
+        Material material = switch (piece) {
+            case "helmet" -> Material.NETHERITE_HELMET;
+            case "chestplate" -> Material.NETHERITE_CHESTPLATE;
+            case "leggings" -> Material.NETHERITE_LEGGINGS;
+            default -> Material.NETHERITE_BOOTS;
+        };
 
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -137,13 +135,33 @@ public class ShrineListener implements Listener {
         meta.addEnchant(Enchantment.FIRE_PROTECTION, 4, true);
         meta.addEnchant(Enchantment.PROJECTILE_PROTECTION, 4, true);
 
-        if (meta instanceof ArmorMeta armorMeta) {
-            TrimPattern trimPattern = RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_PATTERN).get(NamespacedKey.minecraft(pattern));
-            TrimMaterial trimMat = RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_MATERIAL).get(NamespacedKey.minecraft(trimMaterial));
-            if (trimPattern != null && trimMat != null) armorMeta.setTrim(new ArmorTrim(trimMat, trimPattern));
-            else plugin.getLogger().warning("Could not find armour trim " + pattern + " / " + trimMaterial);
-        }
+        if (meta instanceof ArmorMeta armorMeta) applyTrim(armorMeta, piece);
         item.setItemMeta(meta);
         return item;
+    }
+
+    /** helmet / chestplate / leggings / boots for any armour material, or null. */
+    public static String pieceOf(Material type) {
+        String name = type.name();
+        if (name.endsWith("_HELMET")) return "helmet";
+        if (name.endsWith("_CHESTPLATE")) return "chestplate";
+        if (name.endsWith("_LEGGINGS")) return "leggings";
+        if (name.endsWith("_BOOTS")) return "boots";
+        return null;
+    }
+
+    /** Applies the Soulkeeper trim for that piece and marks it as permanent. */
+    public boolean applyTrim(ArmorMeta meta, String piece) {
+        String pattern = (piece.equals("helmet") || piece.equals("boots")) ? "dune" : "tide";
+        String trimMaterial = (piece.equals("helmet") || piece.equals("chestplate")) ? "emerald" : "netherite";
+        TrimPattern trimPattern = RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_PATTERN).get(NamespacedKey.minecraft(pattern));
+        TrimMaterial trimMat = RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_MATERIAL).get(NamespacedKey.minecraft(trimMaterial));
+        if (trimPattern == null || trimMat == null) {
+            plugin.getLogger().warning("Could not find armour trim " + pattern + " / " + trimMaterial);
+            return false;
+        }
+        meta.setTrim(new ArmorTrim(trimMat, trimPattern));
+        meta.getPersistentDataContainer().set(plugin.keyRetrimmed, PersistentDataType.BYTE, (byte) 1);
+        return true;
     }
 }
