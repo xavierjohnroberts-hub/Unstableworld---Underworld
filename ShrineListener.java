@@ -148,8 +148,21 @@ public class ShrineListener implements Listener {
         plugin.getConfig().set("shrines-claimed." + piece, claimed);
         plugin.saveConfig();
 
-        ItemStack reward = piece.equals("mace") ? plugin.items().mace() : armor(piece);
-        fuse(p, piece, e.getClickedBlock(), reward);
+        ItemStack reward;
+        try {
+            reward = piece.equals("mace") ? plugin.items().mace() : armor(piece);
+        } catch (Throwable ex) {
+            report("could not create the " + piece + ": " + ex);
+            return;
+        }
+        try {
+            fuse(p, piece, e.getClickedBlock(), reward);
+        } catch (Throwable ex) {
+            // the animation could not start: hand the prize over directly so nothing is lost
+            report("animation could not start, giving the " + piece + " directly: " + ex);
+            pendingFusions.remove(p.getUniqueId());
+            for (ItemStack left : p.getInventory().addItem(reward).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+        }
     }
 
     // ---- the fusing ----------------------------------------------------
@@ -195,13 +208,33 @@ public class ShrineListener implements Listener {
         return null;
     }
 
+    /** A floating, lit item. Returns null (and reports why) if the server refuses to create it. */
     private ItemDisplay display(Location at, ItemStack item) {
-        return at.getWorld().spawn(at, ItemDisplay.class, d -> {
+        try {
+            ItemDisplay d = at.getWorld().spawn(at, ItemDisplay.class);
             d.setItemStack(item);
-            d.setPersistent(false);
-            d.setGlowing(true);
-            d.setBrightness(new Display.Brightness(15, 15)); // fully lit, or it is invisible in the dark Underworld
-        });
+            try { d.setBrightness(new Display.Brightness(15, 15)); } catch (Throwable ignored) { }
+            try { d.setGlowing(true); } catch (Throwable ignored) { }
+            try { d.setPersistent(false); } catch (Throwable ignored) { }
+            d.addScoreboardTag("underworld_display");
+            return d;
+        } catch (Throwable ex) {
+            report("could not create the floating item: " + ex);
+            return null;
+        }
+    }
+
+    private long lastReport = 0;
+
+    /** Tells the console and every online admin what went wrong (at most once every 10 seconds). */
+    private void report(String problem) {
+        long now = System.currentTimeMillis();
+        if (now - lastReport < 10_000) return;
+        lastReport = now;
+        plugin.getLogger().warning("Shrine problem: " + problem);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("underworld.admin")) online.sendMessage(UnderworldPlugin.msg("[UnderworldSMP] Shrine problem: " + problem, NamedTextColor.RED));
+        }
     }
 
     /** The player's own piece and the Soulkeeper's piece spiral together above the shrine and fuse. */
@@ -219,7 +252,7 @@ public class ShrineListener implements Listener {
 
         Runnable finish = () -> {
             if (pendingFusions.remove(id) == null) return; // already finished
-            newDisplay.remove();
+            if (newDisplay != null) newDisplay.remove();
             if (oldDisplay != null) oldDisplay.remove();
 
             PlayerInventory inv = p.getInventory();
@@ -253,7 +286,7 @@ public class ShrineListener implements Listener {
                     step();
                 } catch (Throwable ex) {
                     // never leave a claim stuck half-way: hand over the prize and report the problem
-                    plugin.getLogger().warning("Shrine animation failed, finishing early: " + ex);
+                    report("animation failed part-way, finishing early: " + ex);
                     cancel();
                     finish.run();
                     return;
@@ -269,7 +302,7 @@ public class ShrineListener implements Listener {
 
                 Location a = centre.clone().add(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
                 a.setYaw(t * 14f);
-                newDisplay.teleport(a);
+                if (newDisplay != null) newDisplay.teleport(a);
                 a.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, a, 2, 0.05, 0.05, 0.05, 0.005);
                 if (oldDisplay != null) {
                     Location b = centre.clone().add(-Math.cos(angle) * radius, height, -Math.sin(angle) * radius);
@@ -294,6 +327,14 @@ public class ShrineListener implements Listener {
 
     /** Every unclaimed shrine shows its prize floating and slowly turning above it. */
     private void displayTick() {
+        try {
+            displayTickUnsafe();
+        } catch (Throwable ex) {
+            report("floating prize display failed: " + ex);
+        }
+    }
+
+    private void displayTickUnsafe() {
         spin = (spin + 6f) % 360f;
         for (String piece : PIECES) {
             Location loc = plugin.loadLoc("locations.shrines." + piece);
@@ -306,7 +347,8 @@ public class ShrineListener implements Listener {
             Location at = new Location(loc.getWorld(), loc.getBlockX() + 0.5, loc.getBlockY() + 1.7, loc.getBlockZ() + 0.5);
             if (shown == null || !shown.isValid() || shown.getLocation().distanceSquared(at) > 0.01) {
                 if (shown != null) shown.remove();
-                idleDisplays.put(piece, display(at, piece.equals("mace") ? plugin.items().mace() : armor(piece)));
+                ItemDisplay made = display(at, piece.equals("mace") ? plugin.items().mace() : armor(piece));
+                if (made != null) idleDisplays.put(piece, made); else idleDisplays.remove(piece);
             } else {
                 shown.setRotation(spin, 0f);
             }

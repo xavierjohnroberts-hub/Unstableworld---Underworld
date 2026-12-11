@@ -93,6 +93,7 @@ public class UnderworldCommand implements TabExecutor {
                 String piece = args[1].toLowerCase();
                 plugin.saveLoc("locations.shrines." + piece, block.getLocation());
                 plugin.shrines().reset(piece);
+                tell(sender, "Right-click that block to claim it. Its prize should appear floating above it within two seconds.", NamedTextColor.GRAY);
                 tell(sender, "The " + piece + " shrine is now the " + block.getType() + " at " + block.getX() + ", " + block.getY() + ", " + block.getZ() + ".", NamedTextColor.AQUA);
             }
             case "removeshrine" -> {
