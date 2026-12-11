@@ -79,6 +79,8 @@ shrines:
   # true: each shrine gives its armour piece once, to the first player who claims it
   # false: every player can claim each piece once
   one-of-a-kind: true
+  # true: a player who has claimed one armour piece cannot claim any of the other three
+  one-armor-piece-per-player: true
 
 # The Trial of the Forge: right-click the Forge with an EMPTY hand to begin
 quest:

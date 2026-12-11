@@ -1,0 +1,36 @@
+name: Build plugin
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.1.0"
+      - name: Build
+        run: |
+          if ls *.java >/dev/null 2>&1; then
+            rm -rf UnderworldSMP src
+            mkdir -p src/main/java/dev/underworld src/main/resources
+            cp *.java src/main/java/dev/underworld/
+            cp plugin.yml config.yml src/main/resources/
+          else
+            settings=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n 1)
+            cd "$(dirname "$settings")"
+          fi
+          gradle build
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
+          ls "$GITHUB_WORKSPACE/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UnderworldSMP
+          path: out/*.jar

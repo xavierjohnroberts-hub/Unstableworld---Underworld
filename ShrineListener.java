@@ -3,7 +3,10 @@ package dev.underworld;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -15,19 +18,23 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitRunnable;
 
 /** Four shrines, each holding one piece of the Soulkeeper's armour. */
 public class ShrineListener implements Listener {
@@ -35,6 +42,7 @@ public class ShrineListener implements Listener {
     public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots", "mace");
 
     private final UnderworldPlugin plugin;
+    private final Map<UUID, Runnable> pendingFusions = new HashMap<>();
 
     public ShrineListener(UnderworldPlugin plugin) {
         this.plugin = plugin;
@@ -78,11 +86,35 @@ public class ShrineListener implements Listener {
         if (piece == null) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
+        if (pendingFusions.containsKey(p.getUniqueId())) return;
 
         if (isEmptyFor(piece, p)) {
-            p.sendMessage(UnderworldPlugin.msg("This shrine is empty. Its relic has already been taken.", NamedTextColor.RED));
+            List<String> takers = claimedBy(piece);
+            String what = piece.equals("mace") ? "The Soul Bound Mace" : "The Soulkeeper's " + label(piece);
+            if (takers.contains(p.getUniqueId().toString())) {
+                p.sendMessage(UnderworldPlugin.msg(what + " has already been claimed by you.", NamedTextColor.RED));
+            } else {
+                String name = null;
+                if (!takers.isEmpty()) {
+                    try { name = Bukkit.getOfflinePlayer(UUID.fromString(takers.get(0))).getName(); }
+                    catch (IllegalArgumentException ignored) { }
+                }
+                p.sendMessage(UnderworldPlugin.msg(what + " has already been claimed by " + (name == null ? "another player" : name) + ".", NamedTextColor.RED));
+            }
             p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.8f, 0.5f);
             return;
+        }
+
+        // one armour piece per player: whoever holds one piece cannot take another
+        if (!piece.equals("mace") && plugin.getConfig().getBoolean("shrines.one-armor-piece-per-player", true)) {
+            for (String other : PIECES) {
+                if (other.equals("mace") || other.equals(piece)) continue;
+                if (claimedBy(other).contains(p.getUniqueId().toString())) {
+                    p.sendMessage(UnderworldPlugin.msg("You already claimed the Soulkeeper's " + label(other) + ". One soul may hold only one piece of the armour.", NamedTextColor.RED));
+                    p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.8f, 0.5f);
+                    return;
+                }
+            }
         }
 
         List<String> claimed = claimedBy(piece);
@@ -90,17 +122,133 @@ public class ShrineListener implements Listener {
         plugin.getConfig().set("shrines-claimed." + piece, claimed);
         plugin.saveConfig();
 
-        ItemStack armor = piece.equals("mace") ? plugin.items().mace() : armor(piece);
-        for (ItemStack left : p.getInventory().addItem(armor).values()) {
-            p.getWorld().dropItemNaturally(p.getLocation(), left);
-        }
+        ItemStack reward = piece.equals("mace") ? plugin.items().mace() : armor(piece);
+        fuse(p, piece, e.getClickedBlock(), reward);
+    }
 
-        Location centre = e.getClickedBlock().getLocation().add(0.5, 1.2, 0.5);
-        centre.getWorld().strikeLightningEffect(centre);
-        centre.getWorld().spawnParticle(Particle.SOUL, centre, 60, 0.5, 0.8, 0.5, 0.04);
-        centre.getWorld().playSound(centre, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1f, 0.6f);
+    // ---- the fusing ----------------------------------------------------
+
+    private static ItemStack worn(PlayerInventory inv, String piece) {
+        return switch (piece) {
+            case "helmet" -> inv.getHelmet();
+            case "chestplate" -> inv.getChestplate();
+            case "leggings" -> inv.getLeggings();
+            case "boots" -> inv.getBoots();
+            default -> null;
+        };
+    }
+
+    private static void setWorn(PlayerInventory inv, String piece, ItemStack item) {
+        switch (piece) {
+            case "helmet" -> inv.setHelmet(item);
+            case "chestplate" -> inv.setChestplate(item);
+            case "leggings" -> inv.setLeggings(item);
+            case "boots" -> inv.setBoots(item);
+            default -> { }
+        }
+    }
+
+    /** Takes the player's own piece for that slot (worn first, then carried). Null if they have none. */
+    private ItemStack takeOwnPiece(Player p, String piece) {
+        if (piece.equals("mace")) return null;
+        PlayerInventory inv = p.getInventory();
+        ItemStack onBody = worn(inv, piece);
+        if (onBody != null && !onBody.getType().isAir()) {
+            ItemStack taken = onBody.clone();
+            setWorn(inv, piece, null);
+            return taken;
+        }
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack item = inv.getItem(slot);
+            if (item != null && piece.equals(pieceOf(item.getType()))) {
+                ItemStack taken = item.clone();
+                inv.setItem(slot, null);
+                return taken;
+            }
+        }
+        return null;
+    }
+
+    private ItemDisplay display(Location at, ItemStack item) {
+        return at.getWorld().spawn(at, ItemDisplay.class, d -> {
+            d.setItemStack(item);
+            d.setPersistent(false);
+            d.setGlowing(true);
+        });
+    }
+
+    /** The player's own piece and the Soulkeeper's piece spiral together above the shrine and fuse. */
+    private void fuse(Player p, String piece, Block shrine, ItemStack reward) {
+        UUID id = p.getUniqueId();
+        ItemStack old = takeOwnPiece(p, piece);
+        Location centre = shrine.getLocation().add(0.5, 1.0, 0.5);
         String prize = piece.equals("mace") ? "the Soul Bound Mace" : "the Soulkeeper's " + label(piece);
-        Bukkit.broadcast(UnderworldPlugin.msg(p.getName() + " has taken " + prize + " from its shrine.", NamedTextColor.DARK_AQUA));
+
+        ItemDisplay newDisplay = display(centre.clone().add(1.4, 1.6, 0), reward);
+        ItemDisplay oldDisplay = old == null ? null : display(centre.clone().add(-1.4, 1.6, 0), old);
+        p.sendActionBar(UnderworldPlugin.msg(old == null ? "The shrine awakens..." : "Your " + piece + " is drawn into the shrine...", NamedTextColor.AQUA));
+
+        Runnable finish = () -> {
+            if (pendingFusions.remove(id) == null) return; // already finished
+            newDisplay.remove();
+            if (oldDisplay != null) oldDisplay.remove();
+
+            PlayerInventory inv = p.getInventory();
+            ItemStack onBody = worn(inv, piece);
+            if (!piece.equals("mace") && (onBody == null || onBody.getType().isAir())) {
+                setWorn(inv, piece, reward);
+            } else {
+                for (ItemStack left : inv.addItem(reward).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            }
+
+            Location top = centre.clone().add(0, 1.6, 0);
+            top.getWorld().strikeLightningEffect(centre);
+            top.getWorld().spawnParticle(Particle.END_ROD, top, 80, 0.2, 0.2, 0.2, 0.25);
+            top.getWorld().spawnParticle(Particle.SOUL, top, 60, 0.5, 0.6, 0.5, 0.06);
+            top.getWorld().playSound(top, Sound.BLOCK_ANVIL_USE, 1f, 0.6f);
+            top.getWorld().playSound(top, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1f, 0.6f);
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            Bukkit.broadcast(UnderworldPlugin.msg(p.getName() + " has taken " + prize + " from its shrine.", NamedTextColor.DARK_AQUA));
+        };
+        pendingFusions.put(id, finish);
+
+        final int length = 70; // ticks
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!pendingFusions.containsKey(id)) { cancel(); return; }
+                if (t >= length) { cancel(); finish.run(); return; }
+                double progress = t / (double) length;
+                double radius = 1.4 * (1 - progress);
+                double angle = t * 0.32;
+                double height = 1.6 + Math.sin(progress * Math.PI) * 0.5;
+
+                Location a = centre.clone().add(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+                a.setYaw(t * 14f);
+                newDisplay.teleport(a);
+                a.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, a, 2, 0.05, 0.05, 0.05, 0.005);
+                if (oldDisplay != null) {
+                    Location b = centre.clone().add(-Math.cos(angle) * radius, height, -Math.sin(angle) * radius);
+                    b.setYaw(-t * 14f);
+                    oldDisplay.teleport(b);
+                    b.getWorld().spawnParticle(Particle.SMOKE, b, 2, 0.05, 0.05, 0.05, 0.005);
+                }
+                if (t % 10 == 0) {
+                    centre.getWorld().playSound(centre, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.9f, 0.5f + (float) progress * 1.3f);
+                    centre.getWorld().spawnParticle(Particle.SOUL, centre.clone().add(0, 1.6, 0), 8, 0.6, 0.4, 0.6, 0.02);
+                }
+                t++;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    // if the player leaves mid-animation, finish at once so nothing is lost
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        Runnable finish = pendingFusions.get(e.getPlayer().getUniqueId());
+        if (finish != null) finish.run();
     }
 
     private void particleTick() {
@@ -135,6 +283,7 @@ public class ShrineListener implements Listener {
         meta.addEnchant(Enchantment.PROTECTION, 5, true);
         meta.addEnchant(Enchantment.FIRE_PROTECTION, 4, true);
         meta.addEnchant(Enchantment.PROJECTILE_PROTECTION, 4, true);
+        meta.setUnbreakable(true);
 
         if (meta instanceof ArmorMeta armorMeta) applyTrim(armorMeta, piece);
         item.setItemMeta(meta);

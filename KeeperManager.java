@@ -37,10 +37,19 @@ public class KeeperManager implements Listener {
         this.plugin = plugin;
     }
 
+    private org.bukkit.scheduler.BukkitTask spawnTask;
+
     public void start() {
-        long interval = Math.max(5, plugin.getConfig().getInt("keepers.spawn-interval-seconds", 20)) * 20L;
-        Bukkit.getScheduler().runTaskTimer(plugin, this::spawnTick, interval, interval);
+        restartSpawner();
         Bukkit.getScheduler().runTaskTimer(plugin, this::releaseTick, 100L, 100L);
+    }
+
+    /** (Re)starts the keeper spawner with the interval currently in the config. Returns the interval in seconds. */
+    public long restartSpawner() {
+        if (spawnTask != null) spawnTask.cancel();
+        long seconds = Math.max(5, plugin.getConfig().getInt("keepers.spawn-interval-seconds", 20));
+        spawnTask = Bukkit.getScheduler().runTaskTimer(plugin, this::spawnTick, seconds * 20L, seconds * 20L);
+        return seconds;
     }
 
     public boolean isKeeperMob(Entity entity) {

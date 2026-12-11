@@ -221,7 +221,8 @@ public class UnderworldCommand implements TabExecutor {
             }
             case "reload" -> {
                 plugin.reloadConfig();
-                tell(sender, "Config reloaded. (Keeper spawn interval needs a restart.)", NamedTextColor.AQUA);
+                long seconds = plugin.keepers().restartSpawner();
+                tell(sender, "Config reloaded. Soul Keepers now spawn every " + seconds + " seconds.", NamedTextColor.AQUA);
             }
             default -> tell(sender, "Unknown subcommand. Try /underworld", NamedTextColor.RED);
         }
