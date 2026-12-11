@@ -16,3 +16,6 @@ permissions:
   underworld.bypass:
     description: Break and place blocks in the Underworld without a Soul Totem
     default: op
+  underworld.teleport.bypass:
+    description: Teleport across the Underworld's border with /home, /tpa, /spawn and similar. Nobody has this by default, not even ops.
+    default: false

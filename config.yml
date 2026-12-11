@@ -6,7 +6,8 @@ entry-from-nether-void: true
 
 # Teleports (/home, /tpa, /spawn, /warp ...) are allowed INSIDE the Underworld but can never cross its border.
 # So /tpa works when both players are in the Underworld, and /home works when the home is there too.
-# Players with underworld.admin are not restricted.
+# This applies to everyone, ops included. Only players given the underworld.teleport.bypass permission are exempt.
+# Admins can still move people with /underworld tp, /underworld out and the vanilla /tp command.
 teleport-lock: true
 
 # Commands that never work in the Underworld, whatever the destination (without the slash). Empty by default.
@@ -17,6 +18,10 @@ always-blocked-commands: []
 custom-textures: true
 resource-pack:
   url: "https://raw.githubusercontent.com/xavierjohnroberts-hub/Unstableworld---Underworld/main/UnderworldPack.zip"
+  # More packs to send alongside it. Each must be a direct download link to a .zip. Example:
+  # extra-urls:
+  #   - "https://example.com/MyOtherPack.zip"
+  extra-urls: []
 
 # Crying obsidian portals. Outside the Underworld: build a crying obsidian frame, light it with
 # flint and steel, step in. It is one way. To come back, find a crying obsidian portal in the Underworld.

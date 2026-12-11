@@ -94,11 +94,30 @@ public class ProtectionListener implements Listener {
         if (cause != PlayerTeleportEvent.TeleportCause.COMMAND && cause != PlayerTeleportEvent.TeleportCause.PLUGIN
                 && cause != PlayerTeleportEvent.TeleportCause.UNKNOWN) return;
         Player p = e.getPlayer();
-        if (plugin.isAuthorized(p) || p.hasPermission("underworld.admin")) return;
+        if (plugin.isAuthorized(p) || p.hasPermission("underworld.teleport.bypass")) return;
         e.setCancelled(true);
         p.sendMessage(UnderworldPlugin.msg(fromUnder
                 ? "You cannot teleport out of the Underworld. Find a crying obsidian portal."
                 : "You cannot teleport into the Underworld.", NamedTextColor.RED));
+    }
+
+    // An admin using the vanilla /tp command may still move people across the border
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onAdminTp(PlayerCommandPreprocessEvent e) {
+        Player sender = e.getPlayer();
+        if (!sender.hasPermission("underworld.admin")) return;
+        String[] words = e.getMessage().substring(1).trim().split(" ");
+        String label = words[0].toLowerCase();
+        if (!label.equals("tp") && !label.equals("teleport") && !label.equals("minecraft:tp") && !label.equals("minecraft:teleport")) return;
+        plugin.authorize(sender);
+        for (int i = 1; i < words.length; i++) {
+            if (words[i].startsWith("@")) {
+                for (Player online : org.bukkit.Bukkit.getOnlinePlayers()) plugin.authorize(online);
+            } else {
+                Player named = org.bukkit.Bukkit.getPlayerExact(words[i]);
+                if (named != null) plugin.authorize(named);
+            }
+        }
     }
 
     // Commands listed under always-blocked-commands never work in the Underworld

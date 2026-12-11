@@ -306,9 +306,8 @@ public class UnderworldCommand implements TabExecutor {
             case "sendpack" -> {
                 Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : (sender instanceof Player sp ? sp : null);
                 if (target == null) { tell(sender, "Player not found.", NamedTextColor.RED); return true; }
-                if (plugin.getConfig().getString("resource-pack.url", "").isBlank()) { tell(sender, "No resource-pack url is set in config.yml.", NamedTextColor.RED); return true; }
-                plugin.pack().send(target);
-                tell(sender, "Sent the resource pack to " + target.getName() + ".", NamedTextColor.AQUA);
+                int sent = plugin.pack().send(target);
+                tell(sender, sent > 0 ? "Sent " + sent + " resource pack(s) to " + target.getName() + "." : "No reachable resource pack links are set in config.yml.", sent > 0 ? NamedTextColor.AQUA : NamedTextColor.RED);
             }
             case "reload" -> {
                 plugin.reloadConfig();

@@ -4,66 +4,91 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
-/** Sends the UnderworldSMP resource pack to players when they join, if a download link is set in the config. */
+/**
+ * Sends resource packs to players when they join: the UnderworldSMP pack (resource-pack.url) plus any
+ * others listed under resource-pack.extra-urls. Packs are ADDED, so a pack set in server.properties stays too.
+ */
 public class PackSender implements Listener {
 
     private final UnderworldPlugin plugin;
-    private volatile byte[] hash; // SHA-1 of the pack, so players re-download when it changes
+    private final Map<String, byte[]> hashes = new ConcurrentHashMap<>(); // url -> SHA-1, so players re-download when a pack changes
 
     public PackSender(UnderworldPlugin plugin) {
         this.plugin = plugin;
     }
 
-    private String url() {
+    private String mainUrl() {
         String url = plugin.getConfig().getString("resource-pack.url", "");
         return url == null ? "" : url.trim();
     }
 
-    /** False when a link is set but could not be downloaded: then items keep their vanilla look instead of a broken texture. */
-    public boolean usable() {
-        return url().isEmpty() || hash != null;
+    /** The UnderworldSMP pack first, then the extras, in the order they are listed. */
+    private List<String> urls() {
+        List<String> all = new ArrayList<>();
+        if (!mainUrl().isEmpty()) all.add(mainUrl());
+        for (String extra : plugin.getConfig().getStringList("resource-pack.extra-urls")) {
+            if (extra != null && !extra.trim().isEmpty() && !all.contains(extra.trim())) all.add(extra.trim());
+        }
+        return all;
     }
 
-    /** Downloads the pack once in the background to work out its fingerprint. */
+    /** False when the UnderworldSMP pack link is set but could not be downloaded: items then keep their vanilla look. */
+    public boolean usable() {
+        return mainUrl().isEmpty() || hashes.containsKey(mainUrl());
+    }
+
+    /** Downloads each pack once in the background to work out its fingerprint. */
     public void refreshHash() {
-        String url = url();
-        hash = null;
-        if (url.isEmpty()) return;
+        hashes.clear();
+        List<String> all = urls();
+        if (all.isEmpty()) return;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            try {
-                HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
-                HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).build(),
-                        HttpResponse.BodyHandlers.ofByteArray());
-                if (response.statusCode() != 200) {
-                    plugin.getLogger().warning("Resource pack link answered " + response.statusCode() + ". Players will not get the textures: " + url);
-                    return;
+            HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
+            for (String url : all) {
+                try {
+                    HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).build(),
+                            HttpResponse.BodyHandlers.ofByteArray());
+                    if (response.statusCode() != 200) {
+                        plugin.getLogger().warning("Resource pack link answered " + response.statusCode() + ", so it will not be sent: " + url);
+                        continue;
+                    }
+                    hashes.put(url, MessageDigest.getInstance("SHA-1").digest(response.body()));
+                    plugin.getLogger().info("Resource pack found (" + response.body().length + " bytes): " + url);
+                } catch (Exception ex) {
+                    plugin.getLogger().warning("Could not reach resource pack link " + url + " (" + ex + ")");
                 }
-                hash = MessageDigest.getInstance("SHA-1").digest(response.body());
-                plugin.getLogger().info("Resource pack found (" + response.body().length + " bytes). It will be sent to players as they join.");
-            } catch (Exception ex) {
-                plugin.getLogger().warning("Could not reach the resource pack link (" + ex + "). Players will not get the textures.");
             }
         });
     }
 
-    public void send(Player p) {
-        String url = url();
-        if (url.isEmpty()) return;
-        byte[] h = hash;
-        try {
-            if (h != null) p.setResourcePack(url, h);
-            else p.setResourcePack(url);
-        } catch (Throwable ex) {
-            plugin.getLogger().warning("Could not send the resource pack to " + p.getName() + ": " + ex);
+    public int send(Player p) {
+        int sent = 0;
+        for (String url : urls()) {
+            byte[] hash = hashes.get(url);
+            if (hash == null) continue; // unreachable link: skip it rather than show the player an error
+            try {
+                UUID id = UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8));
+                p.addResourcePack(id, url, hash, null, false);
+                sent++;
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Could not send a resource pack to " + p.getName() + ": " + ex);
+            }
         }
+        return sent;
     }
 
     @EventHandler
