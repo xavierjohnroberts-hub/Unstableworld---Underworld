@@ -31,6 +31,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.components.EquippableComponent;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
@@ -93,7 +94,7 @@ public class ShrineListener implements Listener {
     private boolean isEmptyFor(String piece, Player p) {
         List<String> claimed = claimedBy(piece);
         if (plugin.getConfig().getBoolean("shrines.one-of-a-kind", true)) return !claimed.isEmpty();
-        return p != null && claimed.contains(p.getUniqueId().toString());
+        return p != null && has(claimed, p);
     }
 
     /** One line per shrine for /underworld places. */
@@ -109,13 +110,39 @@ public class ShrineListener implements Listener {
             String state = "unclaimed";
             if (!takers.isEmpty()) {
                 String name = null;
-                try { name = Bukkit.getOfflinePlayer(UUID.fromString(takers.get(0))).getName(); } catch (IllegalArgumentException ignored) { }
+                name = claimerName(takers);
                 state = "claimed by " + (name == null ? "a player" : name) + " - /underworld resetshrine " + piece + " refills it";
             }
             lines.add(piece + " shrine: " + loc.getBlock().getType() + " at " + loc.getBlockX() + ", " + loc.getBlockY() + ", " + loc.getBlockZ()
                     + " in " + loc.getWorld().getName() + " (" + state + ")");
         }
         return lines;
+    }
+
+    /** Entries in config.yml may be player names (new) or UUIDs (written by older versions). */
+    private static boolean has(List<String> claimed, Player p) {
+        String id = p.getUniqueId().toString();
+        for (String entry : claimed) {
+            if (entry.equalsIgnoreCase(p.getName()) || entry.equalsIgnoreCase(id)) return true;
+        }
+        return false;
+    }
+
+    private static String claimerName(List<String> claimed) {
+        if (claimed.isEmpty()) return null;
+        String entry = claimed.get(0);
+        try {
+            String name = Bukkit.getOfflinePlayer(UUID.fromString(entry)).getName();
+            return name;
+        } catch (IllegalArgumentException notAUuid) {
+            return entry;
+        }
+    }
+
+    /** Admin: mark a shrine as claimed by a named player, without giving anything. */
+    public void setClaimedBy(String piece, String playerName) {
+        plugin.getConfig().set("shrines-claimed." + piece, new ArrayList<>(List.of(playerName)));
+        plugin.saveConfig();
     }
 
     public void reset(String piece) {
@@ -135,13 +162,12 @@ public class ShrineListener implements Listener {
         if (isEmptyFor(piece, p)) {
             List<String> takers = claimedBy(piece);
             String what = prizeName(piece, true);
-            if (takers.contains(p.getUniqueId().toString())) {
+            if (has(takers, p)) {
                 p.sendMessage(UnderworldPlugin.msg(what + " has already been claimed by you.", NamedTextColor.RED));
             } else {
                 String name = null;
                 if (!takers.isEmpty()) {
-                    try { name = Bukkit.getOfflinePlayer(UUID.fromString(takers.get(0))).getName(); }
-                    catch (IllegalArgumentException ignored) { }
+                    name = claimerName(takers);
                 }
                 p.sendMessage(UnderworldPlugin.msg(what + " has already been claimed by " + (name == null ? "another player" : name) + ".", NamedTextColor.RED));
             }
@@ -153,7 +179,7 @@ public class ShrineListener implements Listener {
         if (isArmor(piece) && plugin.getConfig().getBoolean("shrines.one-armor-piece-per-player", true)) {
             for (String other : PIECES) {
                 if (!isArmor(other) || other.equals(piece)) continue;
-                if (claimedBy(other).contains(p.getUniqueId().toString())) {
+                if (has(claimedBy(other), p)) {
                     p.sendMessage(UnderworldPlugin.msg("You already claimed the Soulkeeper's " + label(other) + ". One soul may hold only one piece of the armour.", NamedTextColor.RED));
                     p.playSound(p.getLocation(), Sound.BLOCK_SOUL_SAND_BREAK, 0.8f, 0.5f);
                     return;
@@ -162,7 +188,7 @@ public class ShrineListener implements Listener {
         }
 
         List<String> claimed = claimedBy(piece);
-        claimed.add(p.getUniqueId().toString());
+        claimed.add(p.getName()); // stored by name so the list is easy to read and edit in config.yml
         plugin.getConfig().set("shrines-claimed." + piece, claimed);
         plugin.saveConfig();
 
@@ -408,6 +434,23 @@ public class ShrineListener implements Listener {
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, true));
         plugin.applyShrineEnchants(meta, "armor");
+        if (plugin.customTextures()) {
+            // silver look: custom icon in the inventory, custom armour texture when worn (trims still draw on top)
+            plugin.texture(meta, "soulkeeper_" + piece);
+            try {
+                EquippableComponent worn = meta.getEquippable();
+                worn.setSlot(switch (piece) {
+                    case "helmet" -> EquipmentSlot.HEAD;
+                    case "chestplate" -> EquipmentSlot.CHEST;
+                    case "leggings" -> EquipmentSlot.LEGS;
+                    default -> EquipmentSlot.FEET;
+                });
+                worn.setModel(new NamespacedKey("underworld", "soulkeeper"));
+                meta.setEquippable(worn);
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Could not set the worn armour texture: " + ex);
+            }
+        }
 
         if (meta instanceof ArmorMeta armorMeta) applyTrim(armorMeta, piece);
         item.setItemMeta(meta);

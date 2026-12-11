@@ -166,6 +166,7 @@ public class KeeperManager implements Listener {
         p.setFallDistance(0);
         p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 15, 1));
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 20 * 4, 0));
+        plugin.authorize(p);
         p.teleportAsync(prison).thenAccept(ok -> {
             p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 1f, 0.5f);
             p.showTitle(Title.title(
@@ -177,7 +178,7 @@ public class KeeperManager implements Listener {
 
     public void release(Player p, boolean teleport) {
         p.getPersistentDataContainer().remove(plugin.keyCapturedUntil);
-        if (teleport) p.teleportAsync(plugin.safeUnderworldSpot());
+        if (teleport) { plugin.authorize(p); p.teleportAsync(plugin.safeUnderworldSpot()); }
         p.sendMessage(UnderworldPlugin.msg("The Soul Keepers have released you. Run.", NamedTextColor.DARK_AQUA));
     }
 

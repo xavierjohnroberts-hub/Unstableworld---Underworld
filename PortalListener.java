@@ -204,6 +204,7 @@ public class PortalListener implements Listener {
             if (plugin.isPrisoner(p)) return;
             Location home = p.getRespawnLocation();
             if (home == null) home = Bukkit.getWorlds().get(0).getSpawnLocation();
+            plugin.authorize(p);
             p.teleportAsync(home).thenAccept(ok -> {
                 if (ok) p.playSound(p.getLocation(), Sound.BLOCK_PORTAL_TRAVEL, 0.4f, 1.2f);
             });

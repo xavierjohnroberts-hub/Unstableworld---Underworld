@@ -70,6 +70,26 @@ public class QuestManager implements Listener {
         return new ArrayList<>(Arrays.asList(raw.split(",")));
     }
 
+    /** Admin: put a player at a given step. 1 = just started ... 5 = complete. */
+    public String forceStage(Player p, int stage) {
+        stage = Math.max(1, Math.min(5, stage));
+        setStage(p, stage);
+        if (stage == 1) p.getPersistentDataContainer().set(plugin.keyQuestKills, PersistentDataType.INTEGER, 0);
+        if (stage <= 2) p.getPersistentDataContainer().remove(plugin.keyQuestShrines);
+        String step = switch (stage) {
+            case 1 -> "slay " + killsNeeded() + " Soul Keepers";
+            case 2 -> "touch every shrine";
+            case 3 -> "return to the Forge empty-handed and defeat the Guardian";
+            case 4 -> "bring a netherite sword and " + bladeCost() + " Soul Fragments to the Forge";
+            default -> "complete";
+        };
+        if (stage < 5) {
+            banner(p, "TRIAL OF THE FORGE", "Your trial has begun.");
+            say(p, "Your next task: " + step + ".");
+        }
+        return step;
+    }
+
     public void reset(Player p) {
         p.getPersistentDataContainer().remove(plugin.keyQuestStage);
         p.getPersistentDataContainer().remove(plugin.keyQuestKills);
@@ -85,6 +105,36 @@ public class QuestManager implements Listener {
             if (plugin.loadLoc("locations.shrines." + piece) != null) out.add(piece);
         }
         return out;
+    }
+
+    /** Hands out the mini reward for finishing a step. Lines in the config look like "GOLDEN_APPLE 4" or "SOUL_FRAGMENT 6". */
+    private void reward(Player p, String step) {
+        List<String> given = new ArrayList<>();
+        for (String line : plugin.getConfig().getStringList("quest.rewards." + step)) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length == 0 || parts[0].isEmpty()) continue;
+            int amount = 1;
+            if (parts.length > 1) {
+                try { amount = Math.max(1, Math.min(64, Integer.parseInt(parts[1]))); } catch (NumberFormatException ignored) { }
+            }
+            ItemStack item;
+            String label;
+            if (parts[0].equalsIgnoreCase("SOUL_FRAGMENT")) {
+                item = plugin.items().fragment(amount);
+                label = amount + " Soul Fragment" + (amount == 1 ? "" : "s");
+            } else {
+                Material material = Material.matchMaterial(parts[0]);
+                if (material == null) { plugin.getLogger().warning("Unknown quest reward item in config: " + parts[0]); continue; }
+                item = new ItemStack(material, amount);
+                label = amount + " " + material.name().toLowerCase().replace('_', ' ');
+            }
+            for (ItemStack left : p.getInventory().addItem(item).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            given.add(label);
+        }
+        if (!given.isEmpty()) {
+            say(p, "A reward for your progress: " + String.join(", ", given) + ".");
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
+        }
     }
 
     private void say(Player p, String text) {
@@ -180,6 +230,7 @@ public class QuestManager implements Listener {
         if (owner != null) {
             if (owner.equals(killer.getUniqueId().toString()) && stage(killer) == 3) {
                 setStage(killer, 4);
+                reward(killer, "guardian");
                 banner(killer, "GUARDIAN DEFEATED", "Return to the Forge.");
                 say(killer, "Good. Bring me a netherite sword and " + bladeCost() + " Soul Fragments.");
             }
@@ -193,6 +244,7 @@ public class QuestManager implements Listener {
             killer.sendActionBar(UnderworldPlugin.msg("Trial of the Forge: " + kills + " / " + killsNeeded() + " Soul Keepers", NamedTextColor.AQUA));
             return;
         }
+        reward(killer, "kills");
         if (activeShrines().isEmpty()) {
             setStage(killer, 3);
             banner(killer, "THE FORGE CALLS", "Return to the Forge with empty hands.");
@@ -220,6 +272,7 @@ public class QuestManager implements Listener {
         List<String> active = activeShrines();
         if (visited.containsAll(active)) {
             setStage(p, 3);
+            reward(p, "shrines");
             banner(p, "THE FORGE CALLS", "Return to the Forge with empty hands.");
             say(p, "Every shrine knows you now. Come back to me, with empty hands, and face my Guardian.");
         } else {
@@ -293,9 +346,7 @@ public class QuestManager implements Listener {
         meta.addEnchant(Enchantment.LOOTING, 4, true);
         meta.addEnchant(Enchantment.SWEEPING_EDGE, 3, true);
         meta.setUnbreakable(true);
-        if (plugin.getConfig().getBoolean("quest.custom-texture", true)) {
-            meta.setItemModel(new NamespacedKey("underworld", "soul_blade"));
-        }
+        plugin.texture(meta, "soul_blade");
         meta.getPersistentDataContainer().set(plugin.keyQuestBlade, PersistentDataType.BYTE, (byte) 1);
         meta.getPersistentDataContainer().set(plugin.keyForged, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);

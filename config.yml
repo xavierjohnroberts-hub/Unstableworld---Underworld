@@ -4,15 +4,19 @@ world-name: underworld
 # Falling into the void under any Nether world drops you into the Underworld
 entry-from-nether-void: true
 
-# Commands nobody can use while inside the Underworld (without the slash)
-blocked-commands:
-  - home
-  - homes
-  - tpa
-  - tpahere
-  - tpaccept
-  - tpyes
-  - spawn
+# Teleports (/home, /tpa, /spawn, /warp ...) are allowed INSIDE the Underworld but can never cross its border.
+# So /tpa works when both players are in the Underworld, and /home works when the home is there too.
+# Players with underworld.admin are not restricted.
+teleport-lock: true
+
+# Commands that never work in the Underworld, whatever the destination (without the slash). Empty by default.
+always-blocked-commands: []
+
+# Custom item textures need the UnderworldPack resource pack. If the link below is set, the plugin sends
+# the pack to every player as they join. Set custom-textures to false to use plain vanilla looks instead.
+custom-textures: true
+resource-pack:
+  url: "https://raw.githubusercontent.com/xavierjohnroberts-hub/Unstableworld---Underworld/main/UnderworldPack.zip"
 
 # Crying obsidian portals. Outside the Underworld: build a crying obsidian frame, light it with
 # flint and steel, step in. It is one way. To come back, find a crying obsidian portal in the Underworld.
@@ -96,6 +100,17 @@ quest:
   guardian-health: 150
   # Soul Fragments needed (with a netherite sword) for the final blade
   blade-cost: 24
+  # Mini rewards for finishing each step. One item per line: ITEM_NAME amount. SOUL_FRAGMENT is the plugin's own item.
+  rewards:
+    kills:
+      - SOUL_FRAGMENT 4
+      - GOLDEN_APPLE 4
+    shrines:
+      - SOUL_FRAGMENT 6
+      - ENDER_PEARL 8
+    guardian:
+      - SOUL_FRAGMENT 8
+      - ENCHANTED_GOLDEN_APPLE 1
   # Soulbrand uses the texture from the UnderworldPack resource pack.
   # Set to false if players will not have the pack (it then looks like a netherite sword).
   custom-texture: true

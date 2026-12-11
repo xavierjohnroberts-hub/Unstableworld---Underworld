@@ -35,6 +35,7 @@ public final class UnderworldPlugin extends JavaPlugin {
     private KeeperManager keepers;
     private ShrineListener shrines;
     private QuestManager quest;
+    private PackSender pack;
 
     @Override
     public void onEnable() {
@@ -86,6 +87,9 @@ public final class UnderworldPlugin extends JavaPlugin {
         shrines = new ShrineListener(this);
         getServer().getPluginManager().registerEvents(shrines, this);
         shrines.start();
+        pack = new PackSender(this);
+        getServer().getPluginManager().registerEvents(pack, this);
+        pack.refreshHash();
         quest = new QuestManager(this);
         getServer().getPluginManager().registerEvents(quest, this);
 
@@ -163,6 +167,17 @@ public final class UnderworldPlugin extends JavaPlugin {
     /** Writes the default enchantments into config.yml the first time, so they can be edited. */
     private void ensureEnchantDefaults() {
         boolean changed = false;
+        // make the saved state visible in config.yml so it can be edited by hand
+        for (String piece : ShrineListener.PIECES) {
+            if (!getConfig().isList("shrines-claimed." + piece)) {
+                getConfig().set("shrines-claimed." + piece, new java.util.ArrayList<String>());
+                changed = true;
+            }
+        }
+        if (getConfig().get("forged-counts.soulbrand", null) == null) {
+            getConfig().set("forged-counts.soulbrand", 0);
+            changed = true;
+        }
         if (getConfig().get("shrines.armor-enchants", null) == null && !getConfig().getBoolean("shrines.enchants-written", false)) {
             getConfig().set("shrines.armor-enchants.protection", 5);
             getConfig().set("shrines.armor-enchants.fire_protection", 4);
@@ -202,6 +217,34 @@ public final class UnderworldPlugin extends JavaPlugin {
         }
         meta.setUnbreakable(getConfig().getBoolean("shrines." + kind + "-unbreakable", true));
     }
+
+    // ---- custom textures ----------------------------------------------
+
+    public boolean customTextures() {
+        return getConfig().getBoolean("custom-textures", true) && getConfig().getBoolean("quest.custom-texture", true)
+                && (pack == null || pack.usable());
+    }
+
+    /** Points an item at a model in the UnderworldSMP resource pack (assets/underworld/items/<name>.json). */
+    public void texture(org.bukkit.inventory.meta.ItemMeta meta, String name) {
+        if (customTextures()) meta.setItemModel(new NamespacedKey("underworld", name));
+    }
+
+    // ---- teleports the plugin itself performs --------------------------
+
+    private final java.util.Map<java.util.UUID, Integer> authorized = new java.util.HashMap<>();
+
+    /** Call just before the plugin moves a player across the Underworld's border. */
+    public void authorize(Player p) {
+        authorized.put(p.getUniqueId(), Bukkit.getCurrentTick() + 200);
+    }
+
+    public boolean isAuthorized(Player p) {
+        Integer until = authorized.get(p.getUniqueId());
+        return until != null && Bukkit.getCurrentTick() <= until;
+    }
+
+    public PackSender pack() { return pack; }
 
     // ---- server-wide forging limits -----------------------------------
 

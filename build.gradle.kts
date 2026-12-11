@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.underworld"
-version = "1.12.0"
+version = "1.14.0"
 
 repositories {
     mavenCentral()

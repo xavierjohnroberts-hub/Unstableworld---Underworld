@@ -5,6 +5,7 @@ import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -14,6 +15,7 @@ import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -79,7 +81,27 @@ public class ProtectionListener implements Listener {
         if (e.getBlock().getWorld().equals(plugin.underworld())) e.blockList().clear();
     }
 
-    // No teleport commands out of (or into) the Underworld
+    // Teleports (/home, /tpa, /spawn, /warp ...) work inside the Underworld, but can never cross its border.
+    // So /tpa works when both players are down there, and /home works when the home is down there too.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        if (!plugin.getConfig().getBoolean("teleport-lock", true)) return;
+        if (e.getTo() == null || e.getTo().getWorld() == null) return;
+        boolean fromUnder = e.getFrom().getWorld().equals(plugin.underworld());
+        boolean toUnder = e.getTo().getWorld().equals(plugin.underworld());
+        if (fromUnder == toUnder) return; // stays on one side: fine
+        PlayerTeleportEvent.TeleportCause cause = e.getCause();
+        if (cause != PlayerTeleportEvent.TeleportCause.COMMAND && cause != PlayerTeleportEvent.TeleportCause.PLUGIN
+                && cause != PlayerTeleportEvent.TeleportCause.UNKNOWN) return;
+        Player p = e.getPlayer();
+        if (plugin.isAuthorized(p) || p.hasPermission("underworld.admin")) return;
+        e.setCancelled(true);
+        p.sendMessage(UnderworldPlugin.msg(fromUnder
+                ? "You cannot teleport out of the Underworld. Find a crying obsidian portal."
+                : "You cannot teleport into the Underworld.", NamedTextColor.RED));
+    }
+
+    // Commands listed under always-blocked-commands never work in the Underworld
     @EventHandler(ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
@@ -87,7 +109,7 @@ public class ProtectionListener implements Listener {
         String label = e.getMessage().substring(1).trim().split(" ")[0].toLowerCase();
         int colon = label.indexOf(':');
         if (colon >= 0) label = label.substring(colon + 1); // e.g. essentials:home
-        for (String blocked : plugin.getConfig().getStringList("blocked-commands")) {
+        for (String blocked : plugin.getConfig().getStringList("always-blocked-commands")) {
             if (blocked.equalsIgnoreCase(label)) {
                 e.setCancelled(true);
                 p.sendMessage(UnderworldPlugin.msg("That command has no power in the Underworld.", NamedTextColor.RED));

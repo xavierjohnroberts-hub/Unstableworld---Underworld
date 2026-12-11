@@ -259,6 +259,7 @@ public class ForgeListener implements Listener {
                     Location home = p.getRespawnLocation();
                     if (home == null) home = Bukkit.getWorlds().get(0).getSpawnLocation();
                     p.getWorld().spawnParticle(Particle.SOUL, p.getLocation().add(0, 1, 0), 60, 0.4, 0.8, 0.4, 0.05);
+                    plugin.authorize(p);
                     p.teleportAsync(home).thenAccept(ok -> {
                         if (ok) p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
                     });

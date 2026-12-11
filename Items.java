@@ -33,6 +33,7 @@ public class Items {
                 plain("Main hand: sneak + right-click to escape", NamedTextColor.GRAY),
                 plain("It will not save you from death.", NamedTextColor.DARK_GRAY)));
         meta.setEnchantmentGlintOverride(true);
+        plugin.texture(meta, "soul_totem");
         meta.getPersistentDataContainer().set(plugin.keyTotemOwner, PersistentDataType.STRING, owner.getUniqueId().toString());
         item.setItemMeta(meta);
         return item;
@@ -55,6 +56,7 @@ public class Items {
         meta.displayName(plain("Soul Fragment", NamedTextColor.LIGHT_PURPLE));
         meta.lore(List.of(plain("Torn from a Soul Keeper. The Forge hungers for these.", NamedTextColor.GRAY)));
         meta.setEnchantmentGlintOverride(true);
+        plugin.texture(meta, "soul_fragment");
         meta.getPersistentDataContainer().set(plugin.keyFragment, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;
@@ -74,6 +76,7 @@ public class Items {
                 plain("Bound to the soul of whoever carries it.", NamedTextColor.DARK_AQUA),
                 plain("It stays with you through death.", NamedTextColor.GRAY)));
         plugin.applyShrineEnchants(meta, "mace");
+        plugin.texture(meta, "soul_mace");
         meta.getPersistentDataContainer().set(plugin.keyMace, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;
@@ -86,6 +89,7 @@ public class Items {
                 .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, true));
         meta.lore(List.of(plain("Wings that never wear out.", NamedTextColor.DARK_AQUA)));
         plugin.applyShrineEnchants(meta, "elytra");
+        plugin.texture(meta, "soul_elytra");
         meta.setEnchantmentGlintOverride(true);
         item.setItemMeta(meta);
         return item;

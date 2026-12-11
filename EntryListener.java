@@ -66,6 +66,7 @@ public class EntryListener implements Listener {
             target.setPitch(p.getLocation().getPitch());
 
             p.setFallDistance(0);
+            plugin.authorize(p);
             p.teleportAsync(target).thenAccept(ok -> {
                 falling.remove(p.getUniqueId());
                 if (!ok) return;
